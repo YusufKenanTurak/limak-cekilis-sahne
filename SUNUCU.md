@@ -189,8 +189,10 @@ git pull
 npm ci
 npm run build
 node .\scripts\yaz-kimlik.js
-Stop-ScheduledTask -TaskName 'LimakCekilisSahne'
-Start-ScheduledTask -TaskName 'LimakCekilisSahne'
+Start-Process powershell -Verb RunAs -Wait -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File C:\LimakCekilisSahne\scripts\durdur.ps1'
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\LimakCekilisSahne\scripts\baslat.ps1
 ```
+
+`durdur.ps1` yalnız 4577 sürecini ve `baslat.ps1` döngüsünü kapatır. Yönetici onayı ister. Yalnız `node` kapatılırsa döngü üç saniye sonra aynı süreci yeniden açar.
 
 `data` klasörünü silmeyin. `git clean` çalıştırmayın.
