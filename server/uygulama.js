@@ -79,44 +79,6 @@ function formParts(buffer, contentType) {
   return parts;
 }
 
-function markdown(md) {
-  const lines = md.replace(/\r\n/g, '\n').split('\n');
-  let html = '';
-  let code = false;
-  let list = false;
-  const inline = text => text
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  const closeList = () => { if (list) { html += '</ul>'; list = false; } };
-  for (const line of lines) {
-    if (line.startsWith('```')) {
-      closeList();
-      html += code ? '</code></pre>' : '<pre><code>';
-      code = !code;
-      continue;
-    }
-    if (code) { html += line.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '\n'; continue; }
-    if (/^#{1,3} /.test(line)) {
-      closeList();
-      const level = line.indexOf(' ');
-      html += '<h' + level + '>' + inline(line.slice(level + 1)) + '</h' + level + '>';
-      continue;
-    }
-    if (line.startsWith('- ')) {
-      if (!list) { html += '<ul>'; list = true; }
-      html += '<li>' + inline(line.slice(2)) + '</li>';
-      continue;
-    }
-    closeList();
-    if (!line.trim()) continue;
-    html += '<p>' + inline(line) + '</p>';
-  }
-  closeList();
-  if (code) html += '</code></pre>';
-  return html;
-}
-
 function createApp(options) {
   const root = options.root;
   const identity = readIdentity(root);
@@ -203,8 +165,7 @@ function createApp(options) {
       return;
     }
     if (method === 'GET' && route === '/kilavuz') {
-      const body = fs.readFileSync(path.join(root, 'KILAVUZ.md'), 'utf8');
-      send(res, 200, '<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Doğrulama kılavuzu</title><style>body{margin:0;background:#071430;color:#eef3ff;font:18px/1.55 Segoe UI,sans-serif}main{max-width:820px;margin:0 auto;padding:32px 20px 80px}h1,h2,h3{line-height:1.25}code{font-family:Consolas,monospace}pre{white-space:pre-wrap;background:#0b1d42;padding:12px 14px;border-radius:12px}a{color:#f2c14e}</style></head><body><main>' + markdown(body) + '</main></body></html>');
+      send(res, 200, fs.readFileSync(path.join(root, 'web', 'kilavuz.html')), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return;
     }
     if (method === 'POST' && route === '/api/giris') {

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Limak çekiliş sonuçlarını kendi bilgisayarınızda bağımsız olarak doğrulama rehberi.">
+  <title>Çekilişi Kendi Bilgisayarınızda Denetleme</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #202b35;
+      --muted: #52616d;
+      --line: #d8e0e5;
+      --accent: #a51f35;
+      --soft: #f4f7f8;
+      --notice: #fff7e8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #eef2f4;
+      color: var(--ink);
+      font: 16px/1.7 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main {
+      width: min(900px, calc(100% - 32px));
+      margin: 40px auto;
+      padding: clamp(24px, 5vw, 56px);
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 12px 36px rgb(27 43 54 / 7%);
+    }
+    h1, h2 { line-height: 1.25; }
+    h1 { margin: 0 0 16px; font-size: clamp(2rem, 5vw, 2.8rem); letter-spacing: -.03em; }
+    h2 { margin: 42px 0 14px; padding-bottom: 9px; border-bottom: 1px solid var(--line); font-size: 1.45rem; }
+    p, ul, ol { margin: 0 0 16px; }
+    li { margin: 0 0 9px; padding-left: 3px; }
+    a { color: #7d1428; text-underline-offset: 3px; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { overflow-wrap: anywhere; font-size: .92em; }
+    p code, li code { padding: 2px 5px; border-radius: 4px; background: var(--soft); }
+    pre { overflow-x: auto; margin: 12px 0 20px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 8px; background: #f7f9fa; line-height: 1.55; }
+    pre code { font-size: .92rem; }
+    .intro { color: var(--muted); font-size: 1.08rem; }
+    .notice { margin: 22px 0; padding: 16px 18px; border-left: 4px solid #d29321; border-radius: 4px; background: var(--notice); }
+    .result { padding: 14px 16px; border-left: 4px solid #32845a; background: #eff8f2; }
+    @media print {
+      body { background: #fff; }
+      main { width: auto; margin: 0; padding: 0; border: 0; box-shadow: none; }
+      a { color: inherit; }
+      pre { white-space: pre-wrap; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Çekilişi Kendi Bilgisayarınızda Denetleme</h1>
+    <p class="intro">Bu rehber, çekiliş sonucunu bağımsız olarak doğrulamak isteyen kullanıcılar için hazırlanmıştır. Amaç, çekiliş bilgisayarına güvenmek zorunda kalmadan aynı doğrulamayı kendi bilgisayarınızda gerçekleştirmektir.</p>
+
+    <h2>Gerekli dosyalar</h2>
+    <p>Doğrulama için aşağıdaki üç öğeye ihtiyacınız vardır:</p>
+    <ul>
+      <li>Drive'da bulunan, kilitlenmiş Excel dosyasının <strong>değiştirilmemiş bir kopyası</strong>. Dosyayı Excel'de açıp yeniden kaydetmeyin. Yeniden kaydetme, dosyanın baytlarını değiştirebilir ve SHA-256 özetinin farklı çıkmasına neden olabilir. Dosyayı Drive'dan indirin ve indirdiğiniz biçimde kullanın.</li>
+      <li>Tören sırasında indirilen <code>cekilis-sonuc.json</code> dosyası.</li>
+      <li>Programın klasörü. Tören sunucusunda bulunan <code>C:\LimakCekilisSahne</code> klasörünün kopyasını veya aynı Git kaydından oluşturulmuş bir klonu kullanabilirsiniz.</li>
+    </ul>
+    <p>Excel dosyasındaki kişi listesi tören sırasında açıklanmak zorunda değildir; doğrulama programı listeyi doğrudan dosyadan okur. Sonuç dosyasında personelin tamamına ait liste bulunmaz. Dosya; kazananları, Excel dosyasının SHA-256 özetini, liste özetini ve tur numaralarını içerir.</p>
+
+    <h2>SHA-256 özeti nedir?</h2>
+    <p>SHA-256, bir dosyanın baytlarından hesaplanan 64 karakterlik bir özettir. Aynı bayt dizisi her zaman aynı özeti üretir. Dosyada tek bir karakterin veya boşluğun değişmesi ya da Excel'in dosyayı yeniden kaydetmesi özeti değiştirebilir. İki dosyanın SHA-256 özetleri aynıysa dosyalar bayt düzeyinde aynıdır.</p>
+    <p>Dosya yüklendiğinde hazırlık ekranında gösterilen değer bu özettir. Sonuç dosyasındaki <code>excelSha256</code> alanı da aynı değeri içerir. Sahne ekranının alt bölümündeki <code>dosya</code> etiketiyle başlayan satırda da bu değer gösterilir.</p>
+
+    <h2>Doğrulamadan önce dosyayı karşılaştırın</h2>
+    <p>Windows'ta PowerShell'i açın. Excel dosyasının bulunduğu klasöre geçerek aşağıdaki komutu çalıştırın:</p>
+    <pre><code>Get-FileHash -Algorithm SHA256 .\liste.xlsx</code></pre>
+    <p>Dosyanın adı farklıysa komutta <code>liste.xlsx</code> yerine kendi dosyanızın adını yazın. Çıktıdaki <code>Hash</code> değerini şu üç yerdeki değerlerle karşılaştırın:</p>
+    <ol>
+      <li>Dosya yüklenirken hazırlık ekranında gösterilen değer.</li>
+      <li>Sahne ekranının altındaki <code>dosya</code> satırında gösterilen değer.</li>
+      <li><code>cekilis-sonuc.json</code> dosyasındaki <code>excelSha256</code> değeri.</li>
+    </ol>
+    <p>Üç değer de aynı olmalıdır. Değerlerden biri farklıysa kullandığınız Excel dosyası, sonuç dosyasında belirtilen dosyayla eşleşmiyor demektir. Doğrulamayı durdurun ve doğru, değiştirilmemiş dosyanın kopyasını edinin.</p>
+
+    <h2>Programı hazırlayın</h2>
+    <ol>
+      <li><a href="https://nodejs.org/">Node.js 24</a>'ü yükleyin. Yükleme tamamlandıktan sonra yeni bir PowerShell penceresi açın.</li>
+      <li>Program klasörüne geçin. Örneğin:</li>
+    </ol>
+    <pre><code>cd C:\LimakCekilisSahne
+npm ci</code></pre>
+    <p><code>npm ci</code> komutu, programın ihtiyaç duyduğu bağımlılıkları kilit dosyasında belirtilen sürümlerle yükler. Bu adım internet bağlantısı gerektirir. Kazananları bu klasördeki <code>public-draw.js</code> dosyası belirler; programda başka bir seçim yolu bulunmaz.</p>
+
+    <h2>Doğrulamayı çalıştırın</h2>
+    <p>Excel ve sonuç dosyalarını program klasörüne koymadıysanız komutlarda bu dosyaların tam yollarını belirtin. Dosyalar klasördeyse aşağıdaki komutu çalıştırın:</p>
+    <pre><code>node bin\dogrula.js --sonuc .\cekilis-sonuc.json --excel .\liste.xlsx</code></pre>
+    <p>Çekilişte hariç tutma listesi kullanılmışsa ve sonuç dosyasındaki <code>exclusionSha256</code> alanı doluysa hariç tutma dosyasını da belirtin:</p>
+    <pre><code>node bin\dogrula.js --sonuc .\cekilis-sonuc.json --excel .\liste.xlsx --haric .\haric.xlsx</code></pre>
+    <p>Doğrulama başarılı olduğunda son satır aşağıdaki gibi olur:</p>
+    <p class="result"><code>Sonuç: Bu Excel ile bu sonuç dosyası aynı çekilişi gösteriyor.</code></p>
+    <p>Komut başarılı durumda <code>0</code> çıkış koduyla tamamlanır. Bir doğrulama adımı başarısız olursa işlem durur ve komut <code>1</code> çıkış koduyla tamamlanır.</p>
+    <p>Bu komut tören sunucusuna başvurmaz. Excel dosyasını yerel diskinizden okur, SHA-256 özetini hesaplar, isim listesini çıkarır, drand tarafından yayımlanan tur bilgilerini internetten alır, imzayı programda sabitlenmiş açık anahtarla doğrular ve kazananları yeniden hesaplar.</p>
+    <p>İnternet bağlantısı yalnızca <code>api.drand.sh</code> üzerinden, imzası doğrulanacak tur bilgisini almak için kullanılır. Kişi isimleri bu adrese gönderilmez.</p>
+
+    <h2>Doğrulama çıktısındaki satırlar</h2>
+    <ul>
+      <li><strong>Excel dosyasının SHA-256 değeri sonuçtaki değerle aynı.</strong> Elinizdeki Excel dosyasının baytları, sonuç dosyasında belirtilen dosyayla aynıdır.</li>
+      <li><strong>Algoritma adı programla aynı.</strong> Sonuç dosyasındaki ad <code>draw-algorithm-v2-public-drand</code> ise kullanılan algoritma bu klasördeki fonksiyonla eşleşir. Ekrandaki sürüm etiketi de aynı adı gösterir. Bu değerler ayrı ayrı elle girilmez; program başlatılırken birbiriyle uyuşmadıkları tespit edilirse program açılmaz.</li>
+      <li><strong>Liste özeti aynı.</strong> Excel dosyasından okunan isimler ve şirketler, sonuçtaki ödüllerle birlikte sonuç dosyasında belirtilen özete bağlanır. Özet, kişilerin listedeki sırasından etkilenmez. Aynı kişi listede iki kez yer alamaz.</li>
+      <li><strong>Duyurulan tur doğrulandı.</strong> Sonuç dosyasında belirtilen duyuru turunun drand tarafından yayımlandığı ve imzasının geçerli olduğu doğrulanır.</li>
+      <li><strong>Çekiliş turu ve rastgele değer eşleşiyor.</strong> Kullanılan tur, duyurulan turu izleyen turdur. İmza doğrulandıktan sonra elde edilen rastgele değer, sonuç dosyasındaki değerle karşılaştırılır.</li>
+      <li><strong>Kazananlar yeniden hesaplandı.</strong> Aynı dosya, aynı ödüller ve aynı rastgele değer kullanıldığında aynı kazananlar elde edilir. Sonuç dosyasındaki kazananlardan biri değiştirilmişse bu doğrulama adımı başarısız olur.</li>
+    </ul>
+
+    <h2>Bir doğrulama adımı başarısız olursa</h2>
+    <ul>
+      <li><strong>SHA-256 özeti eşleşmiyorsa:</strong> Elinizdeki dosya sonuç dosyasında belirtilen dosyayla aynı değildir. Drive'daki kopya sonradan kaydedilmiş olabilir veya indirdiğiniz dosyayı açıp yeniden kaydetmiş olabilirsiniz. Özgün, indirilmiş kopyayı kullanın.</li>
+      <li><strong>Liste özeti eşleşmiyorsa:</strong> Excel dosyasındaki isim veya şirket bilgileri, çekilişte kullanılan listedeki bilgilerden farklıdır. Bu kontrol, okunan kişileri sonuç dosyasındaki özetle karşılaştırır.</li>
+      <li><strong>Tur veya imza doğrulanmıyorsa:</strong> Sonuç dosyasındaki rastgele değer, belirtilen turun yayımlanmış ve imzalanmış değeriyle doğrulanamıyor demektir.</li>
+      <li><strong>Kazananlar eşleşmiyorsa:</strong> Sonuç dosyasındaki isimler, bu Excel dosyası ve doğrulanan tur kullanılarak yeniden elde edilen isimlerle aynı değildir. Sonuç dosyası değiştirilmiş olabilir.</li>
+    </ul>
+
+    <h2>Bu kontrolün doğruladığı noktalar</h2>
+    <p>Aynı Excel dosyası, aynı ödül listesi, aynı duyurulan tur ve bu turu izleyen imzalı drand değeri her bilgisayarda aynı kazananları üretir. Seçim işlemi reddetmeli örnekleme yöntemini kullanır: kalan aralığın uygun olmayan bölümü elenir ve her kişi en fazla bir ödül alır. <code>Math.random</code> kullanılmaz.</p>
+    <p>Çekiliş onayı, dosyayı yükleyen kişiden ayrı bir hesap tarafından verilir. Onay anında sunucu, yayımlanmış en son drand turunu imzasıyla okur ve çekilişi sonraki tura bağlar. Dosyayı yükleyen kişi kendi yüklemesini onaylayamaz; onaylayan kişi çekilişi başlatan düğmeye basamaz.</p>
+    <p>Kişi listesi tarayıcının kalıcı deposuna yazılmaz. Tören kaydı uygulama diskinin üzerinde saklanmaz; PostgreSQL veritabanında <code>sahne</code> şemasına <code>appuser</code> kullanıcısıyla yazılır. Varsayılan saklama süresi 90 gündür. Süre sonunda veritabanındaki isimler ve Excel dosyasının baytları silinir; dosya özeti ve tur kaydı korunur. Bu kayıt, aynı dosyanın ikinci kez kullanılmasını önler. 90 günlük süre, kurumun kendi saklama kararının yerini almaz. Saklama süresi ve kayıt silme işlemleri yönetici hesabı üzerinden yönetilir.</p>
+    <p>Hesabı olmayan kullanıcılar doğrulama sayfasını açabilir; bu sayfa tören sunucusuna başvurur. Tören sunucusundan bağımsız doğrulama için yukarıdaki <code>node bin\dogrula.js</code> komutunu kullanın.</p>
+
+    <h2>Bu kontrolün tek başına kanıtlamadığı noktalar</h2>
+    <p>Komut, elinizdeki Excel dosyası ile sonuç dosyasının birbiriyle tutarlı olduğunu doğrular. Ancak bu dosyanın rastgele değer üretilmeden önce katılımcılara gösterildiğini tek başına kanıtlamaz. Bunun kanıtı, o sırada ekranda gösterilen SHA-256 özetini gören bir kişi veya o anda çekilmiş bir fotoğraftır. Onaydan önce dosya özetini ve duyurulan tur numarasını fotoğraflayın. Sonuç dosyasındaki <code>excelSha256</code> ve <code>announcedRound</code> değerleri bu kayıtla aynı olmalıdır.</p>
+    <p>Komut, tören sunucusunun değiştirilmemiş programı çalıştırdığını da tek başına kanıtlamaz. Bunun için sunucudaki <code>/api/sistem</code> çıktısında yer alan algoritma adının <code>public-draw.js</code> içindeki <code>VERSION</code> değeriyle eşleştiğini ve <code>sourceCommit</code> değerinin kurduğunuz Git kaydıyla aynı olduğunu kontrol edin. Algoritma adları uyuşmuyorsa sunucu başlatılmaz.</p>
+    <p>GitHub üzerindeki genel prova sitesi bu programla aynı değildir. Kurum personelinin doğrulama bilgileri bu sitede yer almaz.</p>
+  </main>
+</body>
+</html>

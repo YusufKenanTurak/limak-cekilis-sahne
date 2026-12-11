@@ -5,7 +5,7 @@ Kurum içi tören uygulaması. Genel prova sitesinden ve `app.limak.com.tr/cekil
 Kazananı `public-draw.js` içindeki `winnersFromBeacon` seçer. Ekrandaki algoritma etiketi bu dosyadaki sürümle aynı kaynaktan gelir.
 
 - Tören günü ve sunucu komutları: `SUNUCU.md`
-- Aynı Excel ile kendi bilgisayarında denetleme: `KILAVUZ.md`
+- Aynı Excel ile kendi bilgisayarında denetleme: `web/kilavuz.html`
 
 ```powershell
 npm ci
