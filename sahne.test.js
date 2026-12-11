@@ -74,6 +74,10 @@ test('yapı etiketi çalışan algoritmayla aynıdır', () => {
   assert.equal(fs.readFileSync('raffle-browser.js', 'utf8').includes('localStorage.setItem'), false);
   const page = fs.readFileSync('web/index.html', 'utf8');
   assert.match(page, /id="proofLine"/);
+  const winnersScreen = page.slice(page.indexOf('id="sum"'), page.indexOf('id="pr"'));
+  assert.match(winnersScreen, /id="saveResultSum"/);
+  assert.match(winnersScreen, /Sonuç dosyası/);
+  assert.match(fs.readFileSync('raffle-browser.js', 'utf8'), /\$\('saveResultSum'\)\.onclick = saveResult/);
   assert.match(page, /id="excelHash"/);
   assert.match(page, /font-size:10px/);
   assert.equal(fs.readFileSync('web/dogrula.html', 'utf8').includes('type="password"'), false);

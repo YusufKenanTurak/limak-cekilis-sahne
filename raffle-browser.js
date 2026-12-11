@@ -1120,10 +1120,17 @@ function boot() {
   };
   async function saveResult() {
     if (!session) return;
-    const proofFile = await api('/api/sonuc');
-    download('cekilis-sonuc.json', new TextEncoder().encode(JSON.stringify(proofFile, null, 2)), 'application/json');
+    try {
+      const proofFile = await api('/api/sonuc');
+      download('cekilis-sonuc.json', new TextEncoder().encode(JSON.stringify(proofFile, null, 2)), 'application/json');
+    } catch (error) {
+      const note = error.message || 'Sonuç dosyası indirilemedi.';
+      if (!$('sum').hidden) $('auditMsg').textContent = note;
+      else $('msg').textContent = note;
+    }
   }
   $('saveResult').onclick = saveResult;
+  $('saveResultSum').onclick = saveResult;
   $('sumb').onclick = () => { if (session) showSummary(); };
   $('sumclose').onclick = () => { $('sum').hidden = true; };
   $('fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
