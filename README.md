@@ -13,6 +13,6 @@ npm test
 npm run build
 ```
 
-Çalışan süreç `data\veritabani.env` içindeki `appuser` bağlantısını kullanır. Şema ve parolalar `SUNUCU.md` içindedir.
+Çalışan süreç `data\veritabani.env` içindeki `appuser_cekilis` bağlantısını kullanır. Şema ve parolalar `SUNUCU.md` içindedir.
 
 Yerel adres `http://127.0.0.1:4577/`. Sunucuda IIS yolu `/cekilis-sahne/` olur.

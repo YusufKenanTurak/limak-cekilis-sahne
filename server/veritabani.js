@@ -22,7 +22,7 @@ function databaseConfig(home) {
   if (!config.host || !config.database || !config.user || !config.password) {
     throw Error('Veritabanı ayarı eksik. data\\veritabani.env içine PG_HOST, PG_PORT, PG_DATABASE, PG_USER ve PG_PASSWORD yazın.');
   }
-  if (config.user !== APP_USER) throw Error('Uygulama yalnız appuser ile bağlanır.');
+  if (config.user !== APP_USER) throw Error('Uygulama yalnız ' + APP_USER + ' ile bağlanır.');
   if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) throw Error('PG_PORT geçersiz.');
   return config;
 }

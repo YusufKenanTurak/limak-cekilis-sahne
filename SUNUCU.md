@@ -2,7 +2,7 @@
 
 Hedef adres `https://app.limak.com.tr/cekilis-sahne/` olacaktır. Bu kurulum mevcut `https://app.limak.com.tr/cekilis/` sitesini, onun 4545 portunu ve veritabanını kullanmaz. `docker compose down` çalıştırmayın. Mevcut kapsayıcıları durdurmayın.
 
-Uygulama kendi sürecidir. Yalnız `127.0.0.1:4577` adresini dinler. IIS, gelen `/cekilis-sahne/` isteğinin ön ekini kesip bu porta bırakır. Personel listesi ve tören kaydı PostgreSQL veritabanı `cekilis-sahne` içinde, `sahne` şemasında durur. Uygulama bu veritabanına yalnız `appuser` ile bağlanır. Mevcut `https://app.limak.com.tr/cekilis/` veritabanına yazılmaz. Windows’ta yeni bir kullanıcı açılmaz.
+Uygulama kendi sürecidir. Yalnız `127.0.0.1:4577` adresini dinler. IIS, gelen `/cekilis-sahne/` isteğinin ön ekini kesip bu porta bırakır. Personel listesi ve tören kaydı PostgreSQL veritabanı `cekilis-sahne` içinde, `sahne` şemasında durur. Uygulama bu veritabanına yalnız `appuser_cekilis` ile bağlanır. Mevcut `https://app.limak.com.tr/cekilis/` veritabanına yazılmaz. Windows’ta yeni bir kullanıcı açılmaz.
 
 Komutları sunucuda, yönetici PowerShell’de, sırayla çalıştırın.
 
@@ -54,13 +54,13 @@ New-Item -ItemType Directory -Force -Path C:\LimakCekilisSahne\data, C:\LimakCek
 PG_HOST=10.6.228.154
 PG_PORT=5432
 PG_DATABASE=cekilis-sahne
-PG_USER=appuser
-PG_PASSWORD=appuser parolasını buraya yazın
+PG_USER=appuser_cekilis
+PG_PASSWORD=appuser_cekilis parolasını buraya yazın
 '@ | Set-Content -LiteralPath C:\LimakCekilisSahne\data\veritabani.env -Encoding ascii
 notepad C:\LimakCekilisSahne\data\veritabani.env
 ```
 
-`PG_PASSWORD` satırındaki yer tutucuyu `appuser` parolasıyla değiştirip kaydedin.
+`PG_PASSWORD` satırındaki yer tutucuyu `appuser_cekilis` parolasıyla değiştirip kaydedin.
 
 Şema bir kez, ayrı veritabanı hesabıyla kurulur. Bu hesap uygulama açılırken kullanılmaz. Parola yalnız bu pencerenin ortamında durur; dosyaya yazmayın.
 

@@ -35,7 +35,7 @@ async function ensureDatabase(adminUser, adminPassword, database) {
     }
     const role = await admin.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [APP_USER]);
     if (!role.rowCount) {
-      if (!process.env.PG_PASSWORD) throw Error('appuser rolü yok. PG_PASSWORD bu komutun ortamında olmalı.');
+      if (!process.env.PG_PASSWORD) throw Error(APP_USER + ' rolü yok. PG_PASSWORD bu komutun ortamında olmalı.');
       await admin.query('CREATE ROLE ' + ident(APP_USER) + ' LOGIN PASSWORD ' + literal(process.env.PG_PASSWORD));
       process.stdout.write('Uygulama rolü oluşturuldu: ' + APP_USER + '\n');
     }

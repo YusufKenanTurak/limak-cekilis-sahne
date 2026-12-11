@@ -1,9 +1,9 @@
 'use strict';
 
 const SCHEMA = 'sahne';
-const APP_USER = 'appuser';
+const APP_USER = 'appuser_cekilis';
 
-if (!/^[a-z]+$/.test(SCHEMA) || !/^[a-z]+$/.test(APP_USER)) {
+if (!/^[a-z]+$/.test(SCHEMA) || !/^[a-z][a-z0-9_]*$/.test(APP_USER)) {
   throw Error('Veritabanı hedefi sabit değil.');
 }
 
