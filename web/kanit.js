@@ -1,3 +1,4 @@
+(function () {
 'use strict';
 const baseMeta = document.querySelector('meta[name="public-base"]');
 const base = !baseMeta || baseMeta.content === '/' ? '' : baseMeta.content.replace(/\/$/, '');
@@ -8,7 +9,8 @@ function setText(id, value) {
 }
 
 fetch(base + '/api/kaynak').then(response => response.json()).then(data => {
-  setText('alg', data.algorithmVersion || '');
+  if (!data || !data.algorithmVersion) throw Error('kaynak yok');
+  setText('alg', data.algorithmVersion);
   setText('rel', data.releaseVersion || '');
   setText('commit', data.sourceCommit || '');
   const github = document.getElementById('github');
@@ -36,3 +38,4 @@ fetch(base + '/api/kaynak').then(response => response.json()).then(data => {
   for (const file of data.files || []) lines.push(file.sha256 + '  ' + file.name);
   setText('check', lines.join('\n'));
 }).catch(() => { setText('alg', 'okunamadı'); setText('check', 'Sürüm okunamadı.'); });
+})();

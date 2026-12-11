@@ -1,3 +1,4 @@
+(function () {
 'use strict';
 const baseMeta = document.querySelector('meta[name="public-base"]');
 const base = !baseMeta || baseMeta.content === '/' ? '' : baseMeta.content.replace(/\/$/, '');
@@ -21,3 +22,4 @@ form.onsubmit = async event => {
     out.textContent = 'Doğrulama tamamlanamadı.';
   }
 };
+})();

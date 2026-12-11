@@ -81,6 +81,11 @@ test('yapı etiketi çalışan algoritmayla aynıdır', () => {
   assert.match(page, /id="excelHash"/);
   assert.match(page, /font-size:10px/);
   assert.equal(fs.readFileSync('web/dogrula.html', 'utf8').includes('type="password"'), false);
+  for (const name of ['web/dogrula.js', 'web/kanit.js']) {
+    const source = fs.readFileSync(name, 'utf8').trim();
+    assert.match(source, /^\(function \(\) \{/);
+    assert.match(source, /\}\)\(\);$/);
+  }
 });
 
 test('kilitli excel, ayrı onay ve hesapsız doğrulama', async () => {
