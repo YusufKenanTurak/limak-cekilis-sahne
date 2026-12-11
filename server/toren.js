@@ -111,6 +111,7 @@ function view(user, state, identity) {
     duplicateCount: ceremony ? ceremony.duplicateCount || 0 : 0,
     listHash: ceremony ? ceremony.listHash : null,
     announcedRound: ceremony ? ceremony.announcedRound : null,
+    earlierCeremony: !!(ceremony && ceremony.earlierCeremony),
     round: ceremony ? ceremony.round : null,
     algorithmVersion: identity.algorithmVersion,
     releaseVersion: identity.releaseVersion,
@@ -144,7 +145,7 @@ async function putExcel(state, user, file, kind) {
   const bytes = Buffer.from(file.bytes);
   if (!bytes.length || bytes.length > 8 * 1024 * 1024) throw fail(400, 'Dosya boş ya da 8 MB sınırının üstünde.');
   const digest = sha256(bytes);
-  if (known(state, digest, null)) throw fail(409, 'Bu kilitli dosya daha önce çekilişe girdi. Aynı dosya ikinci tur almaz.');
+  const again = kind !== 'haric' && known(state, digest, null);
   let loaded;
   try { loaded = await peopleFrom(bytes); }
   catch (error) { throw fail(400, error.message); }
@@ -168,6 +169,7 @@ async function putExcel(state, user, file, kind) {
     ceremony.people = loaded.people.map((person, index) => ({ id: index + 1, ...person }));
     ceremony.duplicateCount = loaded.duplicates.length;
     ceremony.uploadedBy = user.username;
+    ceremony.earlierCeremony = again;
     ceremony.status = 'taslak';
     ceremony.announcedRound = null;
     ceremony.approvedBy = null;
@@ -182,7 +184,7 @@ async function setPrizes(state, user, prizes) {
   if (!EDITORS.has(user.role)) throw fail(403, 'Bu hesap ödül değiştiremez.');
   state.ceremony.prizes = cleanPrizes(prizes);
   await rememberHash(state.ceremony);
-  if (state.ceremony.listHash && known(state, state.ceremony.excel.sha256, state.ceremony.listHash)) throw fail(409, 'Bu isim listesi daha önce çekilişe girdi. Aynı liste ikinci tur almaz.');
+  if (known(state, state.ceremony.excel.sha256, state.ceremony.listHash)) state.ceremony.earlierCeremony = true;
   return state;
 }
 
@@ -209,7 +211,7 @@ async function approve(state, user, latest) {
   ceremony.approvedAt = Date.now();
   ceremony.status = 'kilitli';
   await rememberHash(ceremony);
-  if (known(state, ceremony.excel.sha256, ceremony.listHash)) throw fail(409, 'Bu isim listesi daha önce çekilişe girdi.');
+  if (known(state, ceremony.excel.sha256, ceremony.listHash)) ceremony.earlierCeremony = true;
   return state;
 }
 
@@ -237,7 +239,7 @@ async function draw(state, user, nextBeacon, identity) {
   if (!ceremony || ceremony.status !== 'kilitli') throw fail(409, 'Çekiliş, başka bir kişinin kilit onayından sonra başlar.');
   if (ceremony.approvedBy === user.username) throw fail(403, 'Kilidi onaylayan kişi çekilişi başlatamaz.');
   if (!Number.isSafeInteger(ceremony.announcedRound)) throw fail(409, 'Duyurulan tur yok.');
-  if (known(state, ceremony.excel.sha256, ceremony.listHash)) throw fail(409, 'Bu kilitli dosya daha önce çekilişe girdi.');
+  if (known(state, ceremony.excel.sha256, ceremony.listHash)) ceremony.earlierCeremony = true;
   const beacon = await nextBeacon(ceremony.announcedRound + 1);
   const session = await createSession(ceremony.people, ceremony.excluded, ceremony.prizes, beacon);
   if (session.record.listHash !== ceremony.listHash || session.record.announcedRound !== ceremony.announcedRound || session.record.round !== ceremony.announcedRound + 1) {
@@ -265,6 +267,7 @@ async function draw(state, user, nextBeacon, identity) {
     exclusionSha256: ceremony.exclusion ? ceremony.exclusion.sha256 : null,
     listHash: session.record.listHash,
     announcedRound: session.record.announcedRound,
+    earlierCeremony: !!ceremony.earlierCeremony,
     round: session.record.round,
     randomness: beacon.randomness,
     signature: beacon.signature || '',

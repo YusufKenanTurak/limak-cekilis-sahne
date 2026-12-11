@@ -159,6 +159,7 @@ function boot() {
     if (Number.isSafeInteger(durum.announcedRound)) lines.push('Duyurulan tur ' + durum.announcedRound + (Number.isSafeInteger(durum.round) ? ' · doğrulama ' + durum.round : ' · çekiliş bir sonraki turla yapılacak'));
     lines.push(durum.sheetProtected ? 'Excel yazma koruması var.' : 'Excel yazma koruması görünmüyor. Kilit, bu baytların SHA-256 değeridir.');
     if (durum.duplicateCount) lines.push(durum.duplicateCount + ' yinelenen satır tek kişi sayıldı. Dosya hash’i tüm baytları kapsar.');
+    if (durum.earlierCeremony) lines.push('Bu dosya daha önce bir törende kullanıldı. Çekiliş yine yapılır. Sonuç dosyasında da yazar.');
     box.textContent = lines.join('\n');
   }
   function applyState(state) {

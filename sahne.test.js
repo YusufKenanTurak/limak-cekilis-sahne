@@ -223,7 +223,9 @@ test('kilitli excel, ayrı onay ve hesapsız doğrulama', async () => {
     assert.equal(gone.data.status, 'bos');
     assert.equal(gone.data.count, 0);
     assert.equal((await call('GET', '/api/sonuc')).status, 410);
-    assert.equal((await call('POST', '/api/excel', { raw: first.body, type: first.type })).status, 409);
+    const again = await call('POST', '/api/excel', { raw: first.body, type: first.type });
+    assert.equal(again.status, 200, JSON.stringify(again.data));
+    assert.equal(again.data.earlierCeremony, true);
   } finally {
     await new Promise(resolve => server.close(resolve));
     fs.rmSync(home, { recursive: true, force: true });
