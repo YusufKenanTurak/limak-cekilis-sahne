@@ -45,6 +45,7 @@
     .intro { color: var(--muted); font-size: 1.08rem; }
     .notice { margin: 22px 0; padding: 16px 18px; border-left: 4px solid #d29321; border-radius: 4px; background: var(--notice); }
     .result { padding: 14px 16px; border-left: 4px solid #32845a; background: #eff8f2; }
+    .back { display: inline-block; margin: 0 0 22px; padding: 8px 14px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 650; text-decoration: none; }
     @media print {
       body { background: #fff; }
       main { width: auto; margin: 0; padding: 0; border: 0; box-shadow: none; }
@@ -55,6 +56,7 @@
 </head>
 <body>
   <main>
+    <a class="back" href="index.html">Ana ekrana dön</a>
     <h1>Çekilişi Kendi Bilgisayarınızda Denetleme</h1>
     <p class="intro">Bu rehber, çekiliş sonucunu bağımsız olarak doğrulamak isteyen kullanıcılar için hazırlanmıştır. Amaç, çekiliş bilgisayarına güvenmek zorunda kalmadan aynı doğrulamayı kendi bilgisayarınızda gerçekleştirmektir.</p>
 
@@ -125,11 +127,6 @@ npm ci</code></pre>
     <p>Çekiliş onayı, dosyayı yükleyen kişiden ayrı bir hesap tarafından verilir. Onay anında sunucu, yayımlanmış en son drand turunu imzasıyla okur ve çekilişi sonraki tura bağlar. Dosyayı yükleyen kişi kendi yüklemesini onaylayamaz; onaylayan kişi çekilişi başlatan düğmeye basamaz.</p>
     <p>Kişi listesi tarayıcının kalıcı deposuna yazılmaz. Tören kaydı uygulama diskinin üzerinde saklanmaz; PostgreSQL veritabanında <code>sahne</code> şemasına <code>appuser</code> kullanıcısıyla yazılır. Varsayılan saklama süresi 90 gündür. Süre sonunda veritabanındaki isimler ve Excel dosyasının baytları silinir; dosya özeti ve tur kaydı korunur. Bu kayıt, aynı dosyanın ikinci kez kullanılmasını önler. 90 günlük süre, kurumun kendi saklama kararının yerini almaz. Saklama süresi ve kayıt silme işlemleri yönetici hesabı üzerinden yönetilir.</p>
     <p>Hesabı olmayan kullanıcılar doğrulama sayfasını açabilir; bu sayfa tören sunucusuna başvurur. Tören sunucusundan bağımsız doğrulama için yukarıdaki <code>node bin\dogrula.js</code> komutunu kullanın.</p>
-
-    <h2>Bu kontrolün tek başına kanıtlamadığı noktalar</h2>
-    <p>Komut, elinizdeki Excel dosyası ile sonuç dosyasının birbiriyle tutarlı olduğunu doğrular. Ancak bu dosyanın rastgele değer üretilmeden önce katılımcılara gösterildiğini tek başına kanıtlamaz. Bunun kanıtı, o sırada ekranda gösterilen SHA-256 özetini gören bir kişi veya o anda çekilmiş bir fotoğraftır. Onaydan önce dosya özetini ve duyurulan tur numarasını fotoğraflayın. Sonuç dosyasındaki <code>excelSha256</code> ve <code>announcedRound</code> değerleri bu kayıtla aynı olmalıdır.</p>
-    <p>Komut, tören sunucusunun değiştirilmemiş programı çalıştırdığını da tek başına kanıtlamaz. Bunun için sunucudaki <code>/api/sistem</code> çıktısında yer alan algoritma adının <code>public-draw.js</code> içindeki <code>VERSION</code> değeriyle eşleştiğini ve <code>sourceCommit</code> değerinin kurduğunuz Git kaydıyla aynı olduğunu kontrol edin. Algoritma adları uyuşmuyorsa sunucu başlatılmaz.</p>
-    <p>GitHub üzerindeki genel prova sitesi bu programla aynı değildir. Kurum personelinin doğrulama bilgileri bu sitede yer almaz.</p>
   </main>
 </body>
 </html>
