@@ -132,6 +132,45 @@ function columnIndex(ref) {
   return index - 1;
 }
 
+function openTags(xml, name) {
+  const found = [];
+  const pattern = new RegExp('<(?:[A-Za-z0-9_]+:)?' + name + '\\b([^>]*?)(?:/>|>)', 'g');
+  let match;
+  while ((match = pattern.exec(xml || ''))) found.push(match[1] || '');
+  return found;
+}
+
+function truthy(attrs, name) {
+  const value = attr(attrs, name).toLowerCase();
+  return value === '1' || value === 'true';
+}
+
+function present(attrs, names) {
+  return names.some(name => attr(attrs, name) !== '');
+}
+
+function sheetIsLocked(xml) {
+  return openTags(xml, 'sheetProtection').some(attrs => truthy(attrs, 'sheet') || present(attrs, ['password', 'hashValue', 'algorithmName']));
+}
+
+function workbookIsLocked(xml) {
+  return openTags(xml, 'workbookProtection').some(attrs => truthy(attrs, 'lockStructure') || truthy(attrs, 'lockWindows') || truthy(attrs, 'lockRevision') || present(attrs, ['workbookPassword', 'revisionsPassword', 'workbookHashValue', 'revisionsHashValue', 'workbookAlgorithmName', 'revisionsAlgorithmName']));
+}
+
+function sheetPaths(workbook, relations) {
+  const paths = [];
+  if (!workbook || !relations) return paths;
+  for (const sheet of tags(workbook, 'sheet')) {
+    const id = attr(sheet.attrs, 'r:id') || attr(sheet.attrs, 'id');
+    const relation = tags(relations, 'Relationship').find(item => attr(item.attrs, 'Id') === id);
+    const target = relation && attr(relation.attrs, 'Target');
+    if (!target || target.includes('..')) continue;
+    const path = (target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '')).replace(/^xl\/xl\//, 'xl/');
+    if (path.startsWith('xl/worksheets/') && !paths.includes(path)) paths.push(path);
+  }
+  return paths;
+}
+
 async function inflateRaw(bytes) {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -177,16 +216,9 @@ async function readXlsx(bytes) {
   if (shared) {
     for (const item of tags(shared, 'si')) strings.push(tags(item.body, 't').map(part => xmlText(part.body)).join(''));
   }
-  let path = 'xl/worksheets/sheet1.xml';
   const workbook = await read('xl/workbook.xml');
   const relations = await read('xl/_rels/workbook.xml.rels');
-  if (workbook && relations) {
-    const first = tags(workbook, 'sheet')[0];
-    const id = first ? (attr(first.attrs, 'r:id') || attr(first.attrs, 'id')) : '';
-    const relation = tags(relations, 'Relationship').find(item => attr(item.attrs, 'Id') === id);
-    const target = relation && attr(relation.attrs, 'Target');
-    if (target) path = (target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '')).replace(/^xl\/xl\//, 'xl/');
-  }
+  const path = sheetPaths(workbook, relations)[0] || 'xl/worksheets/sheet1.xml';
   const sheet = await read(path);
   if (!sheet) throw Error('Excel içinde sayfa bulunamadı.');
   return tags(sheet, 'row').map(row => {
@@ -246,6 +278,24 @@ function peopleFromRows(rows) {
   });
 }
 
+async function writeProtected(bytes) {
+  try {
+    const read = await unzip(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+    const workbook = await read('xl/workbook.xml');
+    if (workbook && workbookIsLocked(workbook)) return true;
+    const relations = await read('xl/_rels/workbook.xml.rels');
+    const paths = sheetPaths(workbook, relations);
+    if (!paths.length) paths.push('xl/worksheets/sheet1.xml');
+    for (const path of paths) {
+      const sheet = await read(path);
+      if (sheet && sheetIsLocked(sheet)) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 async function readRosterFile(name, bytes) {
   const extension = String(name).split('.').pop().toLowerCase();
   if (extension === 'xls') throw Error('Eski .xls dosyası açılamaz. Excel çalışma kitabı (.xlsx) olarak kaydedin.');
@@ -256,4 +306,4 @@ async function readRosterFile(name, bytes) {
   return people;
 }
 
-module.exports = { xlsxBytes, zipStore, readXlsx, readCsv, peopleFromRows, readRosterFile, decodeText };
+module.exports = { xlsxBytes, zipStore, readXlsx, readCsv, peopleFromRows, readRosterFile, decodeText, writeProtected };

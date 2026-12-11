@@ -53,6 +53,29 @@ test('Paylaşılan dizeli ve sıkıştırılmış Excel okunur', async () => {
   assert.equal(again[0].company, 'Limak');
 });
 
+test('Sıkıştırılmış sayfa kilidi okunur, boş kitap etiketi kilit sayılmaz', async () => {
+  const openSheet = '<worksheet><sheetData></sheetData></worksheet>';
+  const lockedSheet = '<worksheet><sheetProtection algorithmName="SHA-512" hashValue="abc=" saltValue="def=" spinCount="100000" sheet="1" objects="1" scenarios="1"/><sheetData></sheetData></worksheet>';
+  const workbook = '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>';
+  const rels = '<Relationships><Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
+  const book = (sheetXml, workbookXml) => excel.zipStore([
+    ['xl/workbook.xml', workbookXml],
+    ['xl/_rels/workbook.xml.rels', rels],
+    ['xl/worksheets/sheet1.xml', sheetXml]
+  ]);
+  const locked = await deflateZip(book(lockedSheet, workbook));
+  assert.equal(Buffer.from(locked).toString('latin1').includes('<sheetProtection'), false);
+  assert.equal(await excel.writeProtected(locked), true);
+  const emptyTag = await deflateZip(book(openSheet, workbook.replace('</sheets>', '</sheets><workbookProtection/>')));
+  assert.equal(await excel.writeProtected(emptyTag), false);
+  const structure = await deflateZip(book(openSheet, workbook.replace('</sheets>', '</sheets><workbookProtection lockStructure="1"/>')));
+  assert.equal(await excel.writeProtected(structure), true);
+  const prefixed = book('<worksheet><x:sheetProtection sheet="1"/></worksheet>', workbook);
+  assert.equal(await excel.writeProtected(prefixed), true);
+  const unlockedFlag = book('<worksheet><sheetProtection sheet="0"/></worksheet>', workbook);
+  assert.equal(await excel.writeProtected(unlockedFlag), false);
+});
+
 test('Windows-1254 csv Türkçe harfi korur', () => {
   const bytes = Uint8Array.from([
     0xdd, 0x73, 0x69, 0x6d, 0x3b, 0x53, 0x6f, 0x79, 0x69, 0x73, 0x69, 0x6d, 0x3b, 0xde, 0x69, 0x72, 0x6b, 0x65, 0x74, 0x0a,

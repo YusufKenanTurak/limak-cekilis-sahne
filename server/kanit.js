@@ -10,8 +10,7 @@ function sha256(bytes) {
 }
 
 function sheetProtected(bytes) {
-  const text = Buffer.from(bytes).toString('latin1');
-  return text.includes('<sheetProtection') || text.includes('<workbookProtection');
+  return excel.writeProtected(bytes);
 }
 
 async function peopleFrom(bytes) {

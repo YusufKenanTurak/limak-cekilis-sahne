@@ -167,7 +167,7 @@ function createApp(options) {
       state = await work(state);
       state = toren.noteAccess(state, user, action);
       await store.write(state);
-      return toren.view(user, state, identity);
+      return await toren.view(user, state, identity);
     });
   }
 
@@ -175,7 +175,7 @@ function createApp(options) {
     return locked(async () => {
       const state = toren.sweep(store.read(), now());
       await store.write(state);
-      return toren.view(user, state, identity);
+      return await toren.view(user, state, identity);
     });
   }
 

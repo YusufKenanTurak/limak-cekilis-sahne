@@ -92,7 +92,7 @@ function publicSession(ceremony) {
   };
 }
 
-function view(user, state, identity) {
+async function view(user, state, identity) {
   const ceremony = state.ceremony;
   const status = ceremony ? ceremony.status : 'bos';
   const seePeople = PEOPLE.has(user.role);
@@ -104,7 +104,9 @@ function view(user, state, identity) {
     excelSha256: ceremony && ceremony.excel ? ceremony.excel.sha256 : null,
     fileName: ceremony && ceremony.excel ? ceremony.excel.fileName : null,
     byteLength: ceremony && ceremony.excel ? ceremony.excel.byteLength : 0,
-    sheetProtected: !!(ceremony && ceremony.excel && ceremony.excel.sheetProtected),
+    sheetProtected: ceremony && ceremony.excel && ceremony.excel.bytes
+      ? await sheetProtected(Buffer.from(ceremony.excel.bytes, 'base64'))
+      : !!(ceremony && ceremony.excel && ceremony.excel.sheetProtected),
     exclusionSha256: ceremony && ceremony.exclusion ? ceremony.exclusion.sha256 : null,
     count: ceremony ? ceremony.people.length : 0,
     excludedCount: ceremony ? ceremony.excluded.length : 0,
@@ -165,7 +167,7 @@ async function putExcel(state, user, file, kind) {
     ceremony.exclusion = { fileName: file.name, sha256: digest, byteLength: bytes.length, bytes: bytes.toString('base64') };
     ceremony.excluded = loaded.people.map((person, index) => ({ id: index + 1, ...person }));
   } else {
-    ceremony.excel = { fileName: file.name, sha256: digest, byteLength: bytes.length, sheetProtected: sheetProtected(bytes), bytes: bytes.toString('base64') };
+    ceremony.excel = { fileName: file.name, sha256: digest, byteLength: bytes.length, sheetProtected: await sheetProtected(bytes), bytes: bytes.toString('base64') };
     ceremony.people = loaded.people.map((person, index) => ({ id: index + 1, ...person }));
     ceremony.duplicateCount = loaded.duplicates.length;
     ceremony.uploadedBy = user.username;
@@ -254,6 +256,7 @@ async function draw(state, user, nextBeacon, identity) {
   ceremony.pool = session.pool.map(person => ({ name: person.name, company: person.company || '' }));
   ceremony.opened = session.results.map(() => 0);
   ceremony.cur = 0;
+  if (ceremony.excel.bytes) ceremony.excel.sheetProtected = await sheetProtected(Buffer.from(ceremony.excel.bytes, 'base64'));
   ceremony.proof = {
     algorithm: identity.algorithmVersion,
     releaseVersion: identity.releaseVersion,
