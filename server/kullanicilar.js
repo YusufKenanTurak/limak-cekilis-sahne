@@ -25,6 +25,10 @@ function readEnv(file) {
   return out;
 }
 
+function normalizeUsername(value) {
+  return String(value || '').trim().replaceAll('İ', 'i').replaceAll('ı', 'i').toLowerCase();
+}
+
 function userRecord(username, role, display, password) {
   return { username, role, display, ...hashPassword(password) };
 }
@@ -76,4 +80,4 @@ async function replacePassword(pool, username, password) {
   if (!result.rowCount) throw Error('Kullanıcı yok.');
 }
 
-module.exports = { ACCOUNTS, createSecrets, loadUsers, replacePassword, userRecord, readEnv };
+module.exports = { ACCOUNTS, createSecrets, loadUsers, replacePassword, userRecord, readEnv, normalizeUsername };

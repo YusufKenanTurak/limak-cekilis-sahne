@@ -1,6 +1,6 @@
 'use strict';
 const path = require('path');
-const { createSecrets } = require('../server/kullanicilar');
+const { ACCOUNTS, createSecrets } = require('../server/kullanicilar');
 const { openPool } = require('../server/veritabani');
 
 const home = path.resolve(process.argv[2] || path.join(__dirname, '..', 'data'));
@@ -18,7 +18,11 @@ async function main() {
       return;
     }
     process.stdout.write('Bu parolalar bir daha gösterilmez. Güvenli bir yere yazın. Veritabanında yalnız scrypt özeti durur.\n');
-    for (const [key, value] of Object.entries(result.passwords)) process.stdout.write(key + '=' + value + '\n');
+    process.stdout.write('Kullanıcı adı soldaki küçük harfli addır.\n');
+    for (const [key, value] of Object.entries(result.passwords)) {
+      const account = ACCOUNTS.find(row => row[0] === key);
+      process.stdout.write((account ? account[1] : key) + '=' + value + '\n');
+    }
   } finally {
     await pool.end();
   }

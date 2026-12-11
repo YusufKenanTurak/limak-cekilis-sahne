@@ -124,6 +124,9 @@ test('kilitli excel, ayrı onay ve hesapsız doğrulama', async () => {
     assert.equal(health.data.algorithmVersion, draw.VERSION);
     const closed = await call('GET', '/api/hazirlik');
     assert.equal(closed.status, 401);
+    const upper = await call('POST', '/api/giris', { json: { username: 'YONETICI', password: 'yonetici-test' } });
+    assert.equal(upper.status, 200);
+    await call('POST', '/api/cikis', { json: {} });
 
     cookie = '';
     const admin = await call('POST', '/api/giris', { json: { username: 'yonetici', password: 'yonetici-test' } });

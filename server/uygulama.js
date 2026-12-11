@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const { readIdentity } = require('./kimlik');
 const { memoryStore } = require('./depo');
 const { checkPassword, hashPassword } = require('./parola');
+const { normalizeUsername } = require('./kullanicilar');
 const { verifiedLatest, verifiedRound } = require('./drand');
 const { verifyPackage } = require('./kanit');
 const toren = require('./toren');
@@ -208,17 +209,18 @@ function createApp(options) {
     }
     if (method === 'POST' && route === '/api/giris') {
       const body = JSON.parse((await readBody(req, 20000)).toString('utf8') || '{}');
-      const username = String(body.username || '').trim();
+      const username = normalizeUsername(body.username);
+      const password = String(body.password || '').replace(/^[\s\uFEFF]+|[\s\uFEFF]+$/g, '');
       const limited = failures.get(username) || { count: 0, until: 0 };
       if (limited.until > now()) throw fail(429, 'Çok fazla deneme. Bir süre sonra yeniden deneyin.');
       const user = users.get(username);
-      const ok = !!(user && checkPassword(String(body.password || ''), user));
+      const ok = !!(user && checkPassword(password, user));
       if (!ok) {
-        if (!user) checkPassword(String(body.password || ''), dummy);
+        if (!user) checkPassword(password, dummy);
         limited.count += 1;
         if (limited.count >= 8) limited.until = now() + 15 * 60 * 1000;
         failures.set(username, limited);
-        throw fail(401, 'Giriş yapılamadı.');
+        throw fail(401, 'Giriş yapılamadı. Kullanıcı adı küçük harfle yazılır: yonetici, operator, onaylayan, denetci, izleyici.');
       }
       failures.delete(username);
       const id = crypto.randomBytes(24).toString('hex');
