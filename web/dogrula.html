@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="public-base" content="__PUBLIC_BASE__">
+<title>Hesapsız doğrulama</title>
+<style>
+  body { margin:0; background:#071430; color:#eef3ff; font:18px/1.5 "Segoe UI",sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:32px 20px 64px; display:grid; gap:14px; }
+  h1 { font-size:32px; }
+  form, .card { background:#10244f; border:1px solid rgba(242,193,78,.35); border-radius:16px; padding:18px; display:grid; gap:10px; }
+  input, button { font:inherit; }
+  button { border:0; border-radius:999px; padding:12px 18px; font-weight:800; background:#f2c14e; color:#071430; cursor:pointer; }
+  .muted { color:#c8d6f0; }
+  a { color:#f2c14e; }
+  pre { white-space:pre-wrap; font:14px/1.45 Consolas,monospace; }
+  .ok { color:#b6f3c0; }
+  .bad { color:#ffb4b4; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">LİMAK ONE</div>
+  <h1>Hesapsız doğrulama</h1>
+  <p class="muted">Bu sayfa kullanıcı adı istemez. Drive’daki kilitli Excel’i ve çekilişin sonuç dosyasını birlikte seçin. Sayfa, tören bilgisayarına sorar. Kendi bilgisayarınızda aynı hesabı yapmak istiyorsanız <a href="kilavuz">kılavuzu</a> izleyin.</p>
+  <form id="form">
+    <label>Kilitli Excel <input name="excel" type="file" accept=".xlsx,.csv,.txt" required></label>
+    <label>Sonuç dosyası <input name="sonuc" type="file" accept=".json,application/json" required></label>
+    <label>Hariç dosyası, varsa <input name="haric" type="file" accept=".xlsx,.csv,.txt"></label>
+    <button type="submit">Doğrula</button>
+  </form>
+  <div class="card"><pre id="out">Henüz dosya seçilmedi.</pre></div>
+  <p><a href="index.html">Görevli girişi</a></p>
+</main>
+<script src="dogrula.js"></script>
+</body>
+</html>

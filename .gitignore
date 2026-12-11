@@ -1,0 +1,8 @@
+node_modules/
+web/*.bundle.js
+build-info.json
+data/
+logs/
+.env
+*.env
+*.tmp

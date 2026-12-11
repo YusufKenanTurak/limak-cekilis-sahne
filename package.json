@@ -1,0 +1,25 @@
+{
+  "name": "limak-cekilis-sahne",
+  "version": "1.0.0",
+  "description": "Limak One yılbaşı çekiliş sahnesi. Kurum içi kilitli Excel, ayrı yetkiler ve aynı algoritmayla doğrulama.",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "main": "server/index.js",
+  "scripts": {
+    "kimlik": "node scripts/yaz-kimlik.js",
+    "pretest": "node scripts/yaz-kimlik.js",
+    "test": "node --test *.test.js",
+    "prestart": "node scripts/yaz-kimlik.js",
+    "start": "node server/index.js",
+    "build": "esbuild raffle-browser.js --bundle --platform=browser --format=iife --alias:drand-client=./node_modules/drand-client/build/esm/index.mjs --outfile=web/raffle.bundle.js",
+    "dogrula": "node bin/dogrula.js"
+  },
+  "dependencies": {
+    "buffer": "6.0.3",
+    "drand-client": "1.4.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
