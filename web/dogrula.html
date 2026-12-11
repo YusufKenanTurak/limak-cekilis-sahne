@@ -17,6 +17,7 @@
   pre { white-space:pre-wrap; font:14px/1.45 Consolas,monospace; }
   .ok { color:#b6f3c0; }
   .bad { color:#ffb4b4; }
+  .file { font-size:15px; }
 </style>
 </head>
 <body>
@@ -31,8 +32,18 @@
     <button type="submit">Doğrula</button>
   </form>
   <div class="card"><pre id="out">Henüz dosya seçilmedi.</pre></div>
-  <p><a href="index.html">Görevli girişi</a></p>
+  <div class="card">
+    <h2>Çalışan kod ve GitHub kaydı</h2>
+    <p class="muted">Hesap gerekmez. Bu süreç kazananı seçerken aşağıdaki dosyaları okur. Bir ajan dosyayı indirip SHA-256 değerini kendisi hesaplar; listedeki özete eşit olmalıdır. GitHub’da aynı kaydı görebilen kişi de aynı özeti almalıdır. Depo özeldir.</p>
+    <p>Algoritma: <strong id="alg">okunuyor…</strong></p>
+    <p>Sürüm: <strong id="rel"></strong> · kayıt <strong id="commit"></strong></p>
+    <p><a id="github" href="kanit.html">Kaynak kod</a></p>
+    <ul id="files"></ul>
+    <pre id="check"></pre>
+  </div>
+  <p><a href="index.html">Ana ekran</a> · <a href="kilavuz">Kılavuz</a></p>
 </main>
 <script src="dogrula.js"></script>
+<script src="kanit.js"></script>
 </body>
 </html>

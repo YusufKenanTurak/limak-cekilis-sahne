@@ -4,23 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="public-base" content="__PUBLIC_BASE__">
-<title>Kaynak ve sürüm</title>
+<title>Kaynak kod</title>
 <style>
   body { margin:0; background:#071430; color:#eef3ff; font:18px/1.5 "Segoe UI",sans-serif; }
-  main { max-width:760px; margin:0 auto; padding:32px 20px 64px; }
+  main { max-width:820px; margin:0 auto; padding:32px 20px 64px; }
   a { color:#f2c14e; }
-  code { font-family:Consolas,monospace; }
+  code, pre { font-family:Consolas,monospace; }
+  pre { white-space:pre-wrap; background:#10244f; border:1px solid rgba(242,193,78,.35); border-radius:12px; padding:14px; font-size:14px; }
+  li { margin:0 0 8px; }
+  .file { font-size:15px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Kaynak ve sürüm</h1>
-  <p>Ekranda görünen algoritma adı ile kazananı seçen fonksiyondaki ad aynı kaynaktan gelir. İkisi ayrı yazılmaz.</p>
+  <h1>Kaynak kod</h1>
+  <p>Bu sayfa hesap istemez. Aşağıdaki dosyalar, bu sürecin kazananı seçerken ve doğrularken diskten okuduğu dosyalardır. Her satırdaki SHA-256, sunucunun o dosyadan okuduğu baytların özetidir.</p>
   <p>Çalışan algoritma: <strong id="alg">okunuyor…</strong></p>
   <p>Sürüm: <strong id="rel"></strong></p>
-  <p>Kurulan kayıt: <strong id="commit"></strong></p>
-  <p><a href="kaynak/public-draw.js">Kazananı seçen kaynak</a></p>
-  <p><a href="dogrula.html">Hesapsız doğrulama</a> · <a href="kilavuz">Kılavuz</a> · <a href="index.html">Sahne</a></p>
+  <p>Git kaydı: <strong id="commit"></strong></p>
+  <p><a id="github" href="https://github.com/YusufKenanTurak/limak-cekilis-sahne">GitHub deposu</a></p>
+  <ul id="files"></ul>
+  <h2>Web ile GitHub aynı mı?</h2>
+  <p>Depo özeldir. Kaydı açabilen kişi, aşağıdaki komutta yazan kaydı indirir ve aynı dosyanın SHA-256 değerini alır. Değer bu sayfadaki özete eşitse webde duran kod ile o git kaydı aynı baytlardır. Eşit değilse bu süreç o kaydı sunmuyordur.</p>
+  <p>Bir ajan önce bu sayfadaki dosyayı indirip özetini kendisi hesaplar. İndirilen dosyanın özeti listede yazılı özete eşit olmalıdır. Sonra git kaydındaki dosyayla da eşit olmalıdır.</p>
+  <pre id="check">Kayıt okunuyor…</pre>
+  <p><a href="dogrula.html">Hesapsız doğrulama</a> · <a href="kilavuz">Kılavuz</a> · <a href="index.html">Ana ekran</a></p>
 </main>
 <script src="kanit.js"></script>
 </body>

@@ -11,7 +11,30 @@ const { verifiedLatest, verifiedRound } = require('./drand');
 const { verifyPackage } = require('./kanit');
 const toren = require('./toren');
 
-const SOURCES = new Set(['public-draw.js', 'text.js', 'roster.js', 'excel-list.js', 'draw-session.js', 'ledger.js']);
+const SOURCE_FILES = ['public-draw.js', 'text.js', 'roster.js', 'excel-list.js', 'draw-session.js', 'ledger.js', 'bin/dogrula.js', 'server/kanit.js', 'server/drand.js'];
+const REPOSITORY = 'https://github.com/YusufKenanTurak/limak-cekilis-sahne';
+
+function sourcePath(root, name) {
+  const rel = String(name || '').replace(/\\/g, '/');
+  if (!SOURCE_FILES.includes(rel)) return null;
+  const full = path.resolve(root, rel);
+  const base = path.resolve(root);
+  if (full !== base && !full.startsWith(base + path.sep)) return null;
+  return full;
+}
+
+function sourceManifest(root, identity) {
+  return {
+    algorithmVersion: identity.algorithmVersion,
+    releaseVersion: identity.releaseVersion,
+    sourceCommit: identity.sourceCommit,
+    repository: REPOSITORY,
+    files: SOURCE_FILES.map(name => {
+      const bytes = fs.readFileSync(sourcePath(root, name));
+      return { name, sha256: crypto.createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
+    })
+  };
+}
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -164,6 +187,10 @@ function createApp(options) {
       send(res, 200, { ok: true, algorithmVersion: identity.algorithmVersion, releaseVersion: identity.releaseVersion, sourceCommit: identity.sourceCommit });
       return;
     }
+    if (method === 'GET' && route === '/api/kaynak') {
+      send(res, 200, sourceManifest(root, identity));
+      return;
+    }
     if (method === 'GET' && route === '/kilavuz') {
       send(res, 200, fs.readFileSync(path.join(root, 'web', 'kilavuz.html')), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return;
@@ -297,9 +324,9 @@ function createApp(options) {
       throw fail(404, 'Adres yok.');
     }
     if (method === 'GET' && route.startsWith('/kaynak/')) {
-      const name = route.slice('/kaynak/'.length);
-      if (!SOURCES.has(name)) throw fail(404, 'Kaynak yok.');
-      send(res, 200, fs.readFileSync(path.join(root, name)), { 'Content-Type': 'text/plain; charset=utf-8' });
+      const full = sourcePath(root, route.slice('/kaynak/'.length));
+      if (!full) throw fail(404, 'Kaynak yok.');
+      send(res, 200, fs.readFileSync(full), { 'Content-Type': 'text/plain; charset=utf-8' });
       return;
     }
     if (method !== 'GET' && method !== 'HEAD') throw fail(404, 'Adres yok.');

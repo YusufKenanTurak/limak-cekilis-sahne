@@ -122,6 +122,11 @@ test('kilitli excel, ayrı onay ve hesapsız doğrulama', async () => {
   try {
     const health = await call('GET', '/api/sistem');
     assert.equal(health.data.algorithmVersion, draw.VERSION);
+    const kaynak = await call('GET', '/api/kaynak');
+    assert.equal(kaynak.status, 200);
+    assert.equal(kaynak.data.algorithmVersion, draw.VERSION);
+    const drawFile = kaynak.data.files.find(file => file.name === 'public-draw.js');
+    assert.equal(drawFile.sha256, sha256(fs.readFileSync('public-draw.js')));
     const closed = await call('GET', '/api/hazirlik');
     assert.equal(closed.status, 401);
     const upper = await call('POST', '/api/giris', { json: { username: 'YONETICI', password: 'yonetici-test' } });
