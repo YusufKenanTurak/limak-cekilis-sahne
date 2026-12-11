@@ -92,7 +92,7 @@ Aynı Excel baytları, aynı ödül listesi, aynı duyurulan tur ve o turun bir 
 
 Onay, dosyayı yükleyen kişiden başka bir hesabın işidir. Onay anında sunucu, o anda yayımlanmış son drand turunu imzasıyla okur ve çekilişi bir sonraki tura bağlar. Yükleyen kişi kendi kilidini onaylayamaz. Onaylayan kişi çekiliş düğmesine basamaz.
 
-Kişi listesi tarayıcının kalıcı deposuna yazılmaz. Sunucuda dosya AES-256-GCM ile şifrelenir. Anahtar depoda değildir; sunucudaki `data\kullanicilar.env` içindedir. Varsayılan saklama 90 gündür. Süre dolunca sunucudaki isimler ve Excel baytları silinir. Hash ve tur mezarı kalır; aynı dosya ikinci kez çekilemez. Bu 90 gün, kurumun kendi saklama kararının yerine geçmez. Süreyi yönetici hesabı değiştirir. Kaydı silmek de yönetici hesabındadır.
+Kişi listesi tarayıcının kalıcı deposuna yazılmaz. Tören kaydı uygulama diskinde durmaz; PostgreSQL içinde `sahne` şemasına `appuser` ile yazılır. Varsayılan saklama 90 gündür. Süre dolunca veritabanındaki isimler ve Excel baytları silinir. Hash ve tur mezarı kalır; aynı dosya ikinci kez çekilemez. Bu 90 gün, kurumun kendi saklama kararının yerine geçmez. Süreyi yönetici hesabı değiştirir. Kaydı silmek de yönetici hesabındadır.
 
 Hesabı olmayan biri doğrulama sayfasını açabilir. O sayfa tören sunucusuna sorar. Şüphesi olan kişi için asıl kontrol, yukarıdaki `node bin\dogrula.js` komutudur.
 

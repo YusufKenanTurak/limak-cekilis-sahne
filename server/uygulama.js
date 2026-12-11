@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { readIdentity } = require('./kimlik');
-const { openStore } = require('./depo');
+const { memoryStore } = require('./depo');
 const { checkPassword, hashPassword } = require('./parola');
 const { verifiedLatest, verifiedRound } = require('./drand');
 const { verifyPackage } = require('./kanit');
@@ -120,7 +120,7 @@ function createApp(options) {
   const root = options.root;
   const identity = readIdentity(root);
   const publicPath = options.publicPath || '';
-  const store = openStore(path.join(options.home, 'depo.enc'), options.dataKey, options.retentionDays || 90);
+  const store = options.store || memoryStore(options.retentionDays || 90);
   const users = new Map(options.users.map(user => [user.username, user]));
   const sessions = new Map();
   const failures = new Map();
@@ -180,7 +180,7 @@ function createApp(options) {
       let state = toren.sweep(store.read(), now());
       state = await work(state);
       state = toren.noteAccess(state, user, action);
-      store.write(state);
+      await store.write(state);
       return toren.view(user, state, identity);
     });
   }
@@ -188,7 +188,7 @@ function createApp(options) {
   function load(user) {
     return locked(async () => {
       const state = toren.sweep(store.read(), now());
-      store.write(state);
+      await store.write(state);
       return toren.view(user, state, identity);
     });
   }

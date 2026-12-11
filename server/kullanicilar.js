@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { hashPassword, randomPassword } = require('./parola');
+const { SCHEMA } = require('./sema');
 
 const ACCOUNTS = [
   ['YONETICI', 'yonetici', 'yonetici', 'Yönetici'],
@@ -24,49 +25,55 @@ function readEnv(file) {
   return out;
 }
 
-function writeEnv(file, values) {
-  const body = Object.entries(values).map(([key, value]) => key + '=' + value).join('\r\n') + '\r\n';
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, body, { encoding: 'utf8', mode: 0o600 });
-}
-
 function userRecord(username, role, display, password) {
   return { username, role, display, ...hashPassword(password) };
 }
 
-function createSecrets(home) {
-  const envFile = path.join(home, 'kullanicilar.env');
+async function createSecrets(pool, home) {
+  const existing = await pool.query('SELECT count(*)::int AS n FROM ' + SCHEMA + '.kullanici');
+  if (existing.rows[0].n > 0) return { created: false, imported: false };
   const userFile = path.join(home, 'users.json');
-  fs.mkdirSync(home, { recursive: true });
-  if (fs.existsSync(userFile)) return { created: false, envFile, userFile };
+  if (fs.existsSync(userFile)) {
+    const parsed = JSON.parse(fs.readFileSync(userFile, 'utf8'));
+    for (const user of parsed.users) {
+      await pool.query(
+        'INSERT INTO ' + SCHEMA + '.kullanici (kullanici_adi, rol, ad, parola_ozeti, parola_tuzu) VALUES ($1, $2, $3, $4, $5)',
+        [user.username, user.role, user.display, user.hash, user.salt]
+      );
+    }
+    return { created: false, imported: true };
+  }
   const passwords = {};
-  const users = ACCOUNTS.map(([key, username, role, display]) => {
+  for (const [key, username, role, display] of ACCOUNTS) {
     passwords[key] = randomPassword();
-    return userRecord(username, role, display, passwords[key]);
-  });
-  const dataKey = require('crypto').randomBytes(32).toString('hex');
-  fs.writeFileSync(userFile, JSON.stringify({ users }, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
-  writeEnv(envFile, { DATA_KEY: dataKey });
-  return { created: true, passwords, dataKey, envFile, userFile };
+    const user = userRecord(username, role, display, passwords[key]);
+    await pool.query(
+      'INSERT INTO ' + SCHEMA + '.kullanici (kullanici_adi, rol, ad, parola_ozeti, parola_tuzu) VALUES ($1, $2, $3, $4, $5)',
+      [user.username, user.role, user.display, user.hash, user.salt]
+    );
+  }
+  return { created: true, imported: false, passwords };
 }
 
-function loadUsers(home) {
-  const userFile = path.join(home, 'users.json');
-  const envFile = path.join(home, 'kullanicilar.env');
-  if (!fs.existsSync(userFile)) throw Error('Kullanıcı kaydı yok. Önce node scripts/olustur-gizli.js çalıştırın.');
-  const parsed = JSON.parse(fs.readFileSync(userFile, 'utf8'));
-  const env = readEnv(envFile);
-  if (!/^[0-9a-f]{64}$/.test(env.DATA_KEY || '')) throw Error('DATA_KEY eksik. data/kullanicilar.env dosyasını kurun.');
-  return { users: parsed.users, dataKey: Buffer.from(env.DATA_KEY, 'hex') };
+async function loadUsers(pool) {
+  const result = await pool.query('SELECT kullanici_adi, rol, ad, parola_ozeti, parola_tuzu FROM ' + SCHEMA + '.kullanici ORDER BY kullanici_adi');
+  if (!result.rows.length) throw Error('Kullanıcı kaydı yok. Önce node scripts/olustur-gizli.js çalıştırın.');
+  return result.rows.map(row => ({
+    username: row.kullanici_adi,
+    role: row.rol,
+    display: row.ad,
+    hash: row.parola_ozeti,
+    salt: row.parola_tuzu
+  }));
 }
 
-function replacePassword(home, username, password) {
-  const { users } = loadUsers(home);
-  const found = users.find(user => user.username === username);
-  if (!found) throw Error('Kullanıcı yok.');
-  const next = userRecord(found.username, found.role, found.display, password);
-  const merged = users.map(user => user.username === username ? next : user);
-  fs.writeFileSync(path.join(home, 'users.json'), JSON.stringify({ users: merged }, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
+async function replacePassword(pool, username, password) {
+  const next = userRecord(username, '', '', password);
+  const result = await pool.query(
+    'UPDATE ' + SCHEMA + '.kullanici SET parola_ozeti = $2, parola_tuzu = $3 WHERE kullanici_adi = $1',
+    [username, next.hash, next.salt]
+  );
+  if (!result.rowCount) throw Error('Kullanıcı yok.');
 }
 
 module.exports = { ACCOUNTS, createSecrets, loadUsers, replacePassword, userRecord, readEnv };

@@ -4,7 +4,6 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const crypto = require('crypto');
 const excel = require('./excel-list');
 const draw = require('./public-draw');
 const { userRecord } = require('./server/kullanicilar');
@@ -86,7 +85,6 @@ test('kilitli excel, ayrı onay ve hesapsız doğrulama', async () => {
   const { server, store } = createApp({
     root: __dirname,
     home,
-    dataKey: crypto.randomBytes(32),
     retentionDays: 90,
     users: [
       userRecord('yonetici', 'yonetici', 'Yönetici', 'yonetici-test'),
@@ -171,8 +169,7 @@ test('kilitli excel, ayrı onay ve hesapsız doğrulama', async () => {
     assert.equal(proof.data.excelSha256, sha256(bytes));
     assert.equal(proof.data.algorithm, draw.VERSION);
     assert.equal(Object.hasOwn(proof.data, 'people'), false);
-    const stored = fs.readFileSync(path.join(home, 'depo.enc'), 'utf8');
-    assert.equal(stored.includes('Zeynep'), false);
+    assert.equal(fs.existsSync(path.join(home, 'depo.enc')), false);
 
     cookie = '';
     const file = multipart([

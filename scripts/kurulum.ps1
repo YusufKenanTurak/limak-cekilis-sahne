@@ -6,5 +6,4 @@ node --version
 npm ci
 npm run build
 node scripts\yaz-kimlik.js
-node scripts\olustur-gizli.js (Join-Path (Get-Location) 'data')
-Write-Output 'Hazırlık bitti. IIS kuralı scripts\iis-cekilis-sahne.rules.xml içindedir. Hizmet adımları SUNUCU.md dosyasındadır.'
+Write-Output 'Hazırlık bitti. Veritabanı ve hizmet adımları SUNUCU.md dosyasındadır.'

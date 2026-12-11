@@ -17,7 +17,8 @@
   },
   "dependencies": {
     "buffer": "6.0.3",
-    "drand-client": "1.4.2"
+    "drand-client": "1.4.2",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

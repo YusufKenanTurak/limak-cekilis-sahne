@@ -2,7 +2,7 @@
 
 Hedef adres `https://app.limak.com.tr/cekilis-sahne/` olacaktır. Bu kurulum mevcut `https://app.limak.com.tr/cekilis/` sitesini, onun 4545 portunu ve veritabanını kullanmaz. `docker compose down` çalıştırmayın. Mevcut kapsayıcıları durdurmayın.
 
-Uygulama kendi sürecidir. Yalnız `127.0.0.1:4577` adresini dinler. IIS, gelen `/cekilis-sahne/` isteğinin ön ekini kesip bu porta bırakır. Personel listesi `data\depo.enc` dosyasında AES-256-GCM ile durur. Kurumun veritabanı motoruna bağlanmaz; böylece mevcut çekiliş veritabanına yazılmaz.
+Uygulama kendi sürecidir. Yalnız `127.0.0.1:4577` adresini dinler. IIS, gelen `/cekilis-sahne/` isteğinin ön ekini kesip bu porta bırakır. Personel listesi ve tören kaydı PostgreSQL veritabanı `cekilis-sahne` içinde, `sahne` şemasında durur. Uygulama bu veritabanına yalnız `appuser` ile bağlanır. Mevcut `https://app.limak.com.tr/cekilis/` veritabanına yazılmaz. Windows’ta yeni bir kullanıcı açılmaz.
 
 Komutları sunucuda, yönetici PowerShell’de, sırayla çalıştırın.
 
@@ -44,18 +44,50 @@ npm rebuild esbuild
 npm run build
 ```
 
-## 4. Parolalar ve veri anahtarı
+## 4. Veritabanı dosyası
+
+Bu dosya repoda yoktur. Parolayı içine siz yazın. `dev_admin` satırı koymayın.
 
 ```powershell
 New-Item -ItemType Directory -Force -Path C:\LimakCekilisSahne\data, C:\LimakCekilisSahne\logs | Out-Null
+@'
+PG_HOST=10.6.228.154
+PG_PORT=5432
+PG_DATABASE=cekilis-sahne
+PG_USER=appuser
+PG_PASSWORD=appuser parolasını buraya yazın
+'@ | Set-Content -LiteralPath C:\LimakCekilisSahne\data\veritabani.env -Encoding ascii
+notepad C:\LimakCekilisSahne\data\veritabani.env
+```
+
+`PG_PASSWORD` satırındaki yer tutucuyu `appuser` parolasıyla değiştirip kaydedin.
+
+Şema bir kez, ayrı veritabanı hesabıyla kurulur. Bu hesap uygulama açılırken kullanılmaz. Parola yalnız bu pencerenin ortamında durur; dosyaya yazmayın.
+
+```powershell
+$env:PG_HOST = '10.6.228.154'
+$env:PG_PORT = '5432'
+$env:PG_DATABASE = 'cekilis-sahne'
+$env:PG_ADMIN_USER = 'dev_admin'
+$env:PG_ADMIN_PASSWORD = 'dev_admin parolasını buraya yazın'
+node .\scripts\sema-kur.js
+Remove-Item Env:PG_ADMIN_USER
+Remove-Item Env:PG_ADMIN_PASSWORD
+```
+
+Komut `Şema hazır: sahne` yazmalıdır. Veritabanı yoksa onu da oluşturur. Şema zaten varsa tabloları eksikse tamamlar, olanı silmez.
+
+## 5. Uygulama parolaları
+
+```powershell
 node .\scripts\olustur-gizli.js C:\LimakCekilisSahne\data
 ```
 
-Ekrana beş parola bir kez yazılır: `YONETICI`, `OPERATOR`, `ONAYLAYAN`, `DENETCI`, `IZLEYICI`. Bunları parola kasasına koyun. Komut bunları depoya yazmaz. `data\users.json` yalnız tuzlu scrypt özetini, `data\kullanicilar.env` yalnız `DATA_KEY` değerini tutar.
+Daha önce `users.json` oluştuysa o parolalar veritabanına alınır ve ekrana yeniden yazılmaz. Dosya yoksa beş parola bir kez yazılır: `YONETICI`, `OPERATOR`, `ONAYLAYAN`, `DENETCI`, `IZLEYICI`. Bunları parola kasasına koyun. Veritabanında yalnız scrypt özeti durur.
 
-Aynı komut ikinci kez çalışırsa yeni parola üretmez.
+Aynı komut kullanıcılar varken yeni parola üretmez.
 
-Unutulan bir parolayı yenilemek için, o kişinin kullanıcı adıyla:
+Unutulan bir parolayı yenilemek için:
 
 ```powershell
 node .\scripts\parola-sifirla.js operator C:\LimakCekilisSahne\data
@@ -72,31 +104,18 @@ Roller:
 - `izleyici` sahneyi izler. Dosya yükleyemez.
 - Hesabı olmayan kişi `https://app.limak.com.tr/cekilis-sahne/dogrula.html` adresini kullanır.
 
-## 5. Dosya izinleri
-
-Windows kullanıcısı oluşturun. Bu kullanıcı Administrators grubuna eklenmez. Parolayı ekrandan parola kasasına alın.
-
-```powershell
-$win = -join ((48..57 + 65..90 + 97..122 | Get-Random -Count 24 | ForEach-Object { [char]$_ }))
-net user cekilis-sahne $win /add
-Write-Output $win
-icacls C:\LimakCekilisSahne /inheritance:r /grant:r 'cekilis-sahne:(OI)(CI)RX' 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F'
-icacls C:\LimakCekilisSahne\data /inheritance:r /grant:r 'cekilis-sahne:(OI)(CI)M' 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F'
-icacls C:\LimakCekilisSahne\logs /inheritance:r /grant:r 'cekilis-sahne:(OI)(CI)M' 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F'
-```
-
-`data` klasörü IIS sitesinin fiziksel klasörü değildir. Site köküne sanal dizin olarak eklemeyin.
-
 ## 6. Süreci açılışta başlatın
+
+Yeni bir Windows kullanıcısı açılmaz. Görev, makinenin kendi SYSTEM hesabıyla `scripts\baslat.ps1` dosyasını çalıştırır. `data` klasörünü IIS sitesine sanal dizin yapmayın.
 
 ```powershell
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\LimakCekilisSahne\scripts\baslat.ps1'
 $trigger = New-ScheduledTaskTrigger -AtStartup
-Register-ScheduledTask -TaskName 'LimakCekilisSahne' -Action $action -Trigger $trigger -User 'cekilis-sahne' -Password $win -RunLevel Limited
+Register-ScheduledTask -TaskName 'LimakCekilisSahne' -Action $action -Trigger $trigger -User 'SYSTEM' -RunLevel Highest
 Start-ScheduledTask -TaskName 'LimakCekilisSahne'
 ```
 
-`$win` bir önceki adımda üretilen Windows parolasıdır. Görev, mevcut site uygulama havuzunu değiştirmez.
+Görev, mevcut site uygulama havuzunu değiştirmez. Sunucu `10.6.228.154` adresine 5432 portundan çıkabilmelidir.
 
 Birkaç saniye sonra:
 
