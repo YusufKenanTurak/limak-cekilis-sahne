@@ -21,6 +21,12 @@ function Import-SahneEnv {
   }
 }
 
+$busy = Get-NetTCPConnection -LocalPort 4577 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique
+if ($busy) {
+  Write-Output "4577 portu zaten dinleniyor. PID: $($busy -join ', '). Once bu sureci kapatin. Ikinci baslatma gunluk dosyasini acamaz."
+  exit 1
+}
+
 while ($true) {
   Import-SahneEnv
   node server\index.js *>> .\logs\node.log
