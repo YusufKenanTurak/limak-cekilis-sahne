@@ -195,4 +195,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\LimakCekilisSahne\scripts
 
 `durdur.ps1` yalnız 4577 sürecini ve `baslat.ps1` döngüsünü kapatır. Yönetici onayı ister. Yalnız `node` kapatılırsa döngü üç saniye sonra aynı süreci yeniden açar.
 
-`data` klasörünü silmeyin. `git clean` çalıştırmayın.
+`data` klasörünü silmeyin. `git clean` çalıştırmayın. `data\yayin-ozel.pem` yayın özel anahtarıdır. Yedekleyin. Depoya girmez. Bu sürümü açmak için sunucuda gerekmez; yeni bir kaynak imzası yazılacaksa gerekir.
+
+İmzalı sürüm açılışta diskteki dosyalarla karşılaştırılır. Uyuşmazsa süreç açılmaz. Açıldıktan sonra:
+
+```powershell
+node .\scripts\kaynak-karsilastir.js --url https://app.limak.com.tr/cekilis-sahne/api/kaynak
+```
+
+Olay tablosu bir kez kurulur. `PG_ADMIN_USER` ve `PG_ADMIN_PASSWORD` yalnız bu komutun ortamına yazılır, dosyaya kaydedilmez. Rol zaten varsa `PG_PASSWORD` gerekmez.
+
+```powershell
+$env:PG_HOST = '10.6.228.154'
+$env:PG_PORT = '5432'
+$env:PG_DATABASE = 'cekilis-sahne'
+$env:PG_ADMIN_USER = 'dev_admin'
+$env:PG_ADMIN_PASSWORD = 'buraya-yazın'
+node .\scripts\sema-kur.js
+```
+
+Tablo yoksa çekiliş yine yapılır. Sonuç dosyasındaki zincir durur. Veritabanındaki kopya, bu betik çalışınca uygulama hesabına güncelleme ve silme vermez.

@@ -1,16 +1,26 @@
 'use strict';
+const crypto = require('crypto');
 const { fetchBeacon } = require('drand-client');
 const draw = require('../public-draw');
 
+function randomnessFromSignature(signature) {
+  const hex = String(signature || '');
+  const bytes = Buffer.from(hex, 'hex');
+  if (!/^[0-9a-f]{96}$/.test(hex) || bytes.length !== 48) throw Error('Imza uzunlugu gecersiz.');
+  return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
 async function verifyBody(body, round, fetchBeaconImpl) {
+  const derived = randomnessFromSignature(body && body.signature);
+  if (derived !== (body && body.randomness)) throw Error('Rastgelelik imzadan turemiyor.');
   const check = fetchBeaconImpl || fetchBeacon;
   const beacon = await check({
     options: { disableBeaconVerification: false },
     get: async () => body,
-    chain: () => ({ info: async () => ({ public_key: draw.PUBLIC_KEY, schemeID: draw.SCHEME }) })
+    chain: () => ({ info: async () => ({ public_key: draw.PUBLIC_KEY, schemeID: draw.SCHEME, hash: draw.CHAIN }) })
   }, round);
-  if (beacon.round !== round || !/^[0-9a-f]{64}$/.test(beacon.randomness)) throw Error('Drand imzası doğrulanamadı.');
-  return { round: beacon.round, randomness: beacon.randomness, signature: typeof body.signature === 'string' ? body.signature : '' };
+  if (beacon.round !== round || beacon.randomness !== derived || !/^[0-9a-f]{64}$/.test(beacon.randomness)) throw Error('Drand imzasi dogrulanamadi.');
+  return { round: beacon.round, randomness: beacon.randomness, signature: String(body.signature) };
 }
 
 async function fetchJson(url, deps) {
@@ -43,4 +53,4 @@ async function verifiedLatest(deps) {
   return verifyBody(body, body.round, deps && deps.fetchBeacon);
 }
 
-module.exports = { verifyBody, verifiedRound, verifiedLatest };
+module.exports = { randomnessFromSignature, verifyBody, verifiedRound, verifiedLatest };

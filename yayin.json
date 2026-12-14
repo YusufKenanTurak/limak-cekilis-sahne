@@ -1,0 +1,50 @@
+{
+  "algorithmVersion": "draw-algorithm-v2-public-drand",
+  "releaseVersion": "1.0.0",
+  "files": [
+    {
+      "name": "bin/dogrula.js",
+      "sha256": "ed5f4521add44872e205ae8aa01784b3747a6e507620c433ef483eb8fe79dcc6"
+    },
+    {
+      "name": "draw-session.js",
+      "sha256": "549e5567f6a63ee1f75a8aea8ca104ef83b53fb75b29bd2bcf10ad3c33c78c6f"
+    },
+    {
+      "name": "excel-list.js",
+      "sha256": "b71247beeb1bd2a8fa719bb8e245f7a1009b5a96630d98ac3214d05a0b5dace4"
+    },
+    {
+      "name": "ledger.js",
+      "sha256": "0b7a5c5b6b43ee6278cd8e3bc37ac46ff1003aea7f9552c7dc3f43c6084ea276"
+    },
+    {
+      "name": "public-draw.js",
+      "sha256": "2b28bd6778d9617b3fe301a0f715b3ffefdf42cfe6464f27717c1de6b65ea18e"
+    },
+    {
+      "name": "roster.js",
+      "sha256": "40108f4e573e2d36d7b5b90fe0742b759e65f695b5eecae813d6b78e807b53e9"
+    },
+    {
+      "name": "server/denetim.js",
+      "sha256": "bea4bbeec42a3a20ddd9a13c9af31bd60f5317f76498cd5a6278566af0c2d847"
+    },
+    {
+      "name": "server/drand.js",
+      "sha256": "70fa87b0737ffc79ec337d16067a5364d787d3bcc4b5e0d5bb060c0b8f53e70c"
+    },
+    {
+      "name": "server/kanit.js",
+      "sha256": "78af243ba3f6ff105063769b1dda36c72dc19ea62f91406ac7be3de4d7727bfc"
+    },
+    {
+      "name": "server/yayin.js",
+      "sha256": "024d5639a4928044b97f322e7949d054cca886dd83a8acbfbedc44ab885d5e9a"
+    },
+    {
+      "name": "text.js",
+      "sha256": "aeee1e2b62e1ca9d75251cfd9d5c76ed70a2bd6b41003ebedacfa7598db82e62"
+    }
+  ]
+}

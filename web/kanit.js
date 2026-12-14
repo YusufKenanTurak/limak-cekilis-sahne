@@ -31,7 +31,9 @@ fetch(base + '/api/kaynak').then(response => response.json()).then(data => {
       files.appendChild(item);
     }
   }
-  const lines = ['git checkout ' + (data.sourceCommit || '')];
+  const lines = [];
+  if (data.releaseSigned) lines.push('Yayın imzası bu açık anahtarla doğrulanır: ' + data.publicKey);
+  lines.push('git checkout ' + (data.sourceCommit || ''));
   for (const file of data.files || []) lines.push('Get-FileHash -Algorithm SHA256 .\\' + file.name.replace(/\//g, '\\'));
   lines.push('');
   lines.push('Beklenen özetler:');

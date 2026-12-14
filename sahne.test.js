@@ -1,13 +1,14 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const excel = require('./excel-list');
 const draw = require('./public-draw');
 const { userRecord } = require('./server/kullanicilar');
-const { verifyBody } = require('./server/drand');
+const { verifyBody, randomnessFromSignature } = require('./server/drand');
 const { createApp } = require('./server/uygulama');
 const { sha256 } = require('./server/kanit');
 
@@ -39,12 +40,13 @@ function multipart(fields) {
   return { body: Buffer.concat(chunks), type: 'multipart/form-data; boundary=' + boundary };
 }
 
+function beacon(round, fill) {
+  const signature = fill.repeat(48);
+  return { round, signature, randomness: crypto.createHash('sha256').update(Buffer.from(signature, 'hex')).digest('hex') };
+}
+
 async function fakeFetch(url) {
-  const table = {
-    latest: { round: 9, randomness: '11'.repeat(32), signature: 'aa'.repeat(48) },
-    9: { round: 9, randomness: '11'.repeat(32), signature: 'aa'.repeat(48) },
-    10: { round: 10, randomness: 'ab'.repeat(32), signature: 'bb'.repeat(48) }
-  };
+  const table = { latest: beacon(9, 'aa'), 9: beacon(9, 'aa'), 10: beacon(10, 'bb') };
   const key = url.endsWith('/latest') ? 'latest' : url.slice(url.lastIndexOf('/') + 1);
   if (!table[key]) return { ok: false, json: async () => ({}) };
   return { ok: true, json: async () => table[key] };
@@ -58,7 +60,13 @@ async function fakeBeacon(client, round) {
 }
 
 test('sahte drand imzası seçime giremez', async () => {
-  await assert.rejects(() => verifyBody({ round: 3, randomness: 'ab'.repeat(32), signature: '11'.repeat(48) }, 3));
+  const signature = '11'.repeat(48);
+  const randomness = randomnessFromSignature(signature);
+  await assert.rejects(() => verifyBody({ round: 3, randomness, signature }, 3));
+});
+
+test('imzadan türemeyen rastgelelik seçime giremez', async () => {
+  await assert.rejects(() => verifyBody({ round: 3, randomness: 'ab'.repeat(32), signature: '11'.repeat(48) }, 3), /turemiyor/);
 });
 
 test('yapı etiketi çalışan algoritmayla aynıdır', () => {
@@ -174,17 +182,25 @@ test('kilitli excel, ayrı onay ve hesapsız doğrulama', async () => {
     await call('POST', '/api/cikis', { json: {} });
 
     await call('POST', '/api/giris', { json: { username: 'operator', password: 'operator-test' } });
+    assert.equal((await call('POST', '/api/excel', { raw: first.body, type: first.type })).status, 409);
+    assert.equal((await call('POST', '/api/oduller', { json: { prizes } })).status, 409);
     const drawn = await call('POST', '/api/cekilis', { json: {} });
     assert.equal(drawn.status, 200, JSON.stringify(drawn.data));
     assert.equal(drawn.data.session.record.algorithm, draw.VERSION);
     assert.equal(drawn.data.session.record.excelSha256, sha256(bytes));
-    assert.deepEqual(drawn.data.session.results.map(prize => prize.winners.map(winner => [winner.label, winner.prize])), [
-      [['Zeynep Demir · Limak', 'iPhone Duo']],
-      [['Ece Yılmaz · Limak', 'iPad Air'], ['Mert Kaya · Nova', 'AirPods Pro']]
-    ]);
+    const expected = await draw.winnersFromBeacon(await draw.prepare(
+      [{ name: 'Zeynep Demir', company: 'Limak' }, { name: 'Ece Yılmaz', company: 'Limak' }, { name: 'Mert Kaya', company: 'Nova' }],
+      prizes,
+      beacon(10, 'bb')
+    ), beacon(10, 'bb'));
+    assert.deepEqual(drawn.data.session.results.map(prize => prize.winners.map(winner => [winner.label, winner.prize])), expected.map(prize => prize.winners.map(winner => [winner.label, winner.prize])));
     const proof = await call('GET', '/api/sonuc');
     assert.equal(proof.data.excelSha256, sha256(bytes));
     assert.equal(proof.data.algorithm, draw.VERSION);
+    assert.equal(proof.data.approvedBy, 'onaylayan');
+    assert.equal(proof.data.drawnBy, 'operator');
+    assert.equal(proof.data.denetim.map(event => event.tur).join(','), 'kilit,onay,cekilis,yayin');
+    assert.equal(proof.data.provider, draw.CHAIN);
     assert.equal(Object.hasOwn(proof.data, 'people'), false);
     assert.equal(fs.existsSync(path.join(home, 'depo.enc')), false);
 

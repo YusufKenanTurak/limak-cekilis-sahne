@@ -9,9 +9,9 @@ const { checkPassword, hashPassword } = require('./parola');
 const { normalizeUsername } = require('./kullanicilar');
 const { verifiedLatest, verifiedRound } = require('./drand');
 const { verifyPackage } = require('./kanit');
+const { SOURCE_FILES } = require('./yayin');
 const toren = require('./toren');
 
-const SOURCE_FILES = ['public-draw.js', 'text.js', 'roster.js', 'excel-list.js', 'draw-session.js', 'ledger.js', 'bin/dogrula.js', 'server/kanit.js', 'server/drand.js'];
 const REPOSITORY = 'https://github.com/YusufKenanTurak/limak-cekilis-sahne';
 
 function sourcePath(root, name) {
@@ -24,15 +24,20 @@ function sourcePath(root, name) {
 }
 
 function sourceManifest(root, identity) {
+  const signed = identity.release;
   return {
     algorithmVersion: identity.algorithmVersion,
     releaseVersion: identity.releaseVersion,
     sourceCommit: identity.sourceCommit,
     repository: REPOSITORY,
-    files: SOURCE_FILES.map(name => {
-      const bytes = fs.readFileSync(sourcePath(root, name));
-      return { name, sha256: crypto.createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
-    })
+    releaseSigned: true,
+    publicKey: signed.publicKey,
+    signature: signed.signature,
+    files: signed.manifest.files.map(file => ({
+      name: file.name,
+      sha256: file.sha256,
+      bytes: fs.statSync(sourcePath(root, file.name)).size
+    }))
   };
 }
 const TYPES = {
@@ -164,8 +169,14 @@ function createApp(options) {
   async function change(user, action, work) {
     return locked(async () => {
       let state = toren.sweep(store.read(), now());
+      const before = state.ceremony && state.ceremony.denetim ? state.ceremony.denetim.length : 0;
       state = await work(state);
       state = toren.noteAccess(state, user, action);
+      const added = state.ceremony && state.ceremony.denetim ? state.ceremony.denetim.slice(before) : [];
+      if (store.appendAudit && added.length) {
+        try { await store.appendAudit(added); }
+        catch { process.stderr.write('Olay kaydı yazılamadı.\n'); }
+      }
       await store.write(state);
       return await toren.view(user, state, identity);
     });

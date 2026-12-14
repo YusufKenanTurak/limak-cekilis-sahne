@@ -1,9 +1,12 @@
 'use strict';
+const path = require('path');
 const crypto = require('crypto');
 const draw = require('../public-draw');
 const roster = require('../roster');
 const excel = require('../excel-list');
-const { verifiedRound } = require('./drand');
+const { verifiedRound, randomnessFromSignature } = require('./drand');
+const { auditError } = require('./denetim');
+const { signedRelease } = require('./yayin');
 
 function sha256(bytes) {
   return crypto.createHash('sha256').update(Buffer.from(bytes)).digest('hex');
@@ -56,6 +59,23 @@ async function verifyPackage({ excelBytes, exclusionBytes, result, drand }) {
     return { ok: false, lines: lines.concat('Sonuçtaki algoritma bu programın çalışan algoritması değil. Sonuç: ' + result.algorithm + '. Program: ' + draw.VERSION + '.') };
   }
   lines.push('Algoritma adı programla aynı: ' + draw.VERSION + '.');
+  if (result.provider !== draw.CHAIN) {
+    return { ok: false, lines: lines.concat('Sonuçtaki zincir kimliği bu programın quicknet zinciri değil.') };
+  }
+  lines.push('Zincir kimliği ' + draw.CHAIN + '.');
+  const release = signedRelease(path.join(__dirname, '..'));
+  const kaynak = result.kaynak || {};
+  const claimed = (kaynak.files || []).map(file => file.name + ' ' + file.sha256).join('\n');
+  const local = release.manifest.files.map(file => file.name + ' ' + file.sha256).join('\n');
+  if (kaynak.publicKey !== release.publicKey || kaynak.signature !== release.signature || claimed !== local) {
+    return { ok: false, lines: lines.concat('Sonuçtaki kaynak imzası bu klasördeki imzalı sürümle aynı değil. Kaynak kaydı ' + (kaynak.sourceCommit || 'yok') + '.') };
+  }
+  lines.push('Kaynak imzası bu klasörle aynı. Kayıt ' + (kaynak.sourceCommit || release.manifest.releaseVersion) + '.');
+  let derived = '';
+  try { derived = randomnessFromSignature(result.signature); }
+  catch { return { ok: false, lines: lines.concat('İmza, rastgeleliği yeniden hesaplamak için uygun değil.') }; }
+  if (derived !== result.randomness) return { ok: false, lines: lines.concat('Rastgelelik, imzanın SHA-256 değeri değil.') };
+  lines.push('Rastgelelik, imzanın SHA-256 değeri.');
   const listHash = await listOf(loaded.people, excluded, result.prizes);
   if (listHash !== result.listHash) {
     return { ok: false, lines: lines.concat('Excel’den çıkan isim ve ödül listesinin özeti sonuçtaki liste özetiyle aynı değil.') };
@@ -79,6 +99,9 @@ async function verifyPackage({ excelBytes, exclusionBytes, result, drand }) {
     return { ok: false, lines: lines.concat('Aynı dosya ve aynı tur yeniden hesaplandığında sonuçtaki isimler çıkmıyor. Sonuç dosyası değiştirilmiş.') };
   }
   lines.push('Kazananlar yeniden hesaplandı ve sonuç dosyasındaki isimlerle aynı.');
+  const audit = auditError(result);
+  if (audit) return { ok: false, lines: lines.concat(audit) };
+  lines.push('Kilit, onay, çekiliş ve yayım kaydı zinciri bozulmamış. Onaylayan ile başlatan ayrı.');
   lines.push('Sonuç: Bu Excel ile bu sonuç dosyası aynı çekilişi gösteriyor.');
   return { ok: true, lines };
 }

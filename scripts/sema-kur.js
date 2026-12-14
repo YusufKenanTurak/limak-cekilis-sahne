@@ -64,9 +64,25 @@ async function ensureSchema(adminUser, adminPassword, database) {
       'parola_ozeti text NOT NULL, ' +
       'parola_tuzu text NOT NULL)'
     );
+    await client.query(
+      'CREATE TABLE IF NOT EXISTS ' + SCHEMA + '.olay (' +
+      'id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ' +
+      'zaman timestamptz NOT NULL DEFAULT now(), ' +
+      'tur text NOT NULL, ' +
+      'ozet text NOT NULL, ' +
+      'govde jsonb NOT NULL)'
+    );
+    await client.query(
+      'CREATE OR REPLACE FUNCTION ' + SCHEMA + '.olay_degismez() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION \'olay kaydi degistirilemez\'; END $$'
+    );
+    await client.query('DROP TRIGGER IF EXISTS olay_degismez ON ' + SCHEMA + '.olay');
+    await client.query('CREATE TRIGGER olay_degismez BEFORE UPDATE OR DELETE ON ' + SCHEMA + '.olay FOR EACH ROW EXECUTE PROCEDURE ' + SCHEMA + '.olay_degismez()');
     await client.query('REVOKE ALL ON SCHEMA ' + SCHEMA + ' FROM PUBLIC');
     await client.query('GRANT USAGE ON SCHEMA ' + SCHEMA + ' TO ' + ident(APP_USER));
     await client.query('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ' + SCHEMA + ' TO ' + ident(APP_USER));
+    await client.query('REVOKE UPDATE, DELETE ON ' + SCHEMA + '.olay FROM ' + ident(APP_USER));
+    await client.query('GRANT SELECT, INSERT ON ' + SCHEMA + '.olay TO ' + ident(APP_USER));
+    await client.query('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ' + SCHEMA + ' TO ' + ident(APP_USER));
     await client.query('ALTER DEFAULT PRIVILEGES IN SCHEMA ' + SCHEMA + ' GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ' + ident(APP_USER));
     process.stdout.write('Şema hazır: ' + SCHEMA + ' / ' + database + '\n');
     process.stdout.write('Uygulama kullanıcısı: ' + APP_USER + '\n');

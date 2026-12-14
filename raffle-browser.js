@@ -157,6 +157,7 @@ function boot() {
     const lines = ['Kilitli dosya SHA-256', durum.excelSha256];
     if (frozenHash || durum.listHash) lines.push('Liste özeti ' + (frozenHash || durum.listHash));
     if (Number.isSafeInteger(durum.announcedRound)) lines.push('Duyurulan tur ' + durum.announcedRound + (Number.isSafeInteger(durum.round) ? ' · doğrulama ' + durum.round : ' · çekiliş bir sonraki turla yapılacak'));
+    if (durum.approvedBy && Number.isSafeInteger(durum.announcedRound)) lines.push('Kilit ' + durum.approvedBy + ' tarafından tur ' + durum.announcedRound + ' iken sabitlendi.');
     lines.push(durum.sheetProtected ? 'Excel yazma koruması var.' : 'Excel yazma koruması görünmüyor. Kilit, bu baytların SHA-256 değeridir.');
     if (durum.duplicateCount) lines.push(durum.duplicateCount + ' yinelenen satır tek kişi sayıldı. Dosya hash’i tüm baytları kapsar.');
     if (durum.earlierCeremony) lines.push('Bu dosya daha önce bir törende kullanıldı. Çekiliş yine yapılır. Sonuç dosyasında da yazar.');

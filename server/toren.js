@@ -2,6 +2,7 @@
 const crypto = require('crypto');
 const { createSession } = require('../draw-session');
 const { sha256, sheetProtected, peopleFrom, listOf } = require('./kanit');
+const { appendEvent, proofSha256 } = require('./denetim');
 const kimlikMod = require('./kimlik');
 
 const EDITORS = new Set(['yonetici', 'operator']);
@@ -118,10 +119,14 @@ async function view(user, state, identity) {
     algorithmVersion: identity.algorithmVersion,
     releaseVersion: identity.releaseVersion,
     sourceCommit: identity.sourceCommit,
+    approvedBy: ceremony ? ceremony.approvedBy || null : null,
+    drawnBy: ceremony ? ceremony.drawnBy || null : null,
+    lockedAt: ceremony ? ceremony.lockedAt || null : null,
+    approvedAt: ceremony ? ceremony.approvedAt || null : null,
     canUpload: EDITORS.has(user.role) && (!ceremony || ceremony.status === 'taslak'),
     canEditPrizes: EDITORS.has(user.role) && (!ceremony || ceremony.status === 'taslak'),
     canSubmitLock: EDITORS.has(user.role) && !!ceremony && ceremony.status === 'taslak' && !!ceremony.excel,
-    canApprove: APPROVERS.has(user.role) && !!ceremony && ceremony.status === 'onay_bekliyor' && ceremony.uploadedBy !== user.username,
+    canApprove: APPROVERS.has(user.role) && !!ceremony && ceremony.status === 'onay_bekliyor' && ceremony.uploadedBy !== user.username && ceremony.lockedBy !== user.username,
     canDraw: DRAWERS.has(user.role) && !!ceremony && ceremony.status === 'kilitli' && ceremony.approvedBy !== user.username,
     canReopen: EDITORS.has(user.role) && !!ceremony && ceremony.status === 'onay_bekliyor',
     canPurge: user.role === 'yonetici' && !!ceremony,
@@ -198,6 +203,15 @@ function submitLock(state, user) {
   if (!ceremony.prizes || !ceremony.prizes.length || !ceremony.listHash) throw fail(400, 'Önce ödülleri kaydedin.');
   ceremony.status = 'onay_bekliyor';
   ceremony.uploadedBy = ceremony.uploadedBy || user.username;
+  ceremony.lockedBy = user.username;
+  ceremony.lockedAt = Date.now();
+  ceremony.denetim = appendEvent(ceremony.denetim, 'kilit', {
+    excelSha256: ceremony.excel.sha256,
+    listHash: ceremony.listHash,
+    exclusionSha256: ceremony.exclusion ? ceremony.exclusion.sha256 : null,
+    uploadedBy: ceremony.uploadedBy,
+    lockedBy: ceremony.lockedBy
+  }, ceremony.lockedAt);
   return state;
 }
 
@@ -205,7 +219,7 @@ async function approve(state, user, latest) {
   if (!APPROVERS.has(user.role)) throw fail(403, 'Bu hesap kilit onaylayamaz.');
   const ceremony = state.ceremony;
   if (!ceremony || ceremony.status !== 'onay_bekliyor') throw fail(409, 'Onay bekleyen kilit yok.');
-  if (ceremony.uploadedBy === user.username) throw fail(403, 'Dosyayı yükleyen kişi kendi kilidini onaylayamaz.');
+  if (ceremony.uploadedBy === user.username || ceremony.lockedBy === user.username) throw fail(403, 'Dosyayı hazırlayan kişi kendi kilidini onaylayamaz.');
   const beacon = await latest();
   ceremony.announcedRound = beacon.round;
   ceremony.announcedRandomness = beacon.randomness;
@@ -213,6 +227,15 @@ async function approve(state, user, latest) {
   ceremony.approvedAt = Date.now();
   ceremony.status = 'kilitli';
   await rememberHash(ceremony);
+  ceremony.denetim = appendEvent(ceremony.denetim, 'onay', {
+    excelSha256: ceremony.excel.sha256,
+    listHash: ceremony.listHash,
+    exclusionSha256: ceremony.exclusion ? ceremony.exclusion.sha256 : null,
+    announcedRound: ceremony.announcedRound,
+    approvedBy: ceremony.approvedBy,
+    uploadedBy: ceremony.uploadedBy,
+    lockedBy: ceremony.lockedBy || ceremony.uploadedBy
+  }, ceremony.approvedAt);
   if (known(state, ceremony.excel.sha256, ceremony.listHash)) ceremony.earlierCeremony = true;
   return state;
 }
@@ -223,6 +246,7 @@ function reopen(state, user) {
   state.ceremony.status = 'taslak';
   state.ceremony.announcedRound = null;
   state.ceremony.approvedBy = null;
+  state.ceremony.denetim = appendEvent(state.ceremony.denetim, 'geri', { by: user.username }, Date.now());
   return state;
 }
 
@@ -232,6 +256,7 @@ function release(state, user) {
   state.ceremony.status = 'taslak';
   state.ceremony.announcedRound = null;
   state.ceremony.approvedBy = null;
+  state.ceremony.denetim = appendEvent(state.ceremony.denetim, 'cozum', { by: user.username }, Date.now());
   return state;
 }
 
@@ -242,6 +267,19 @@ async function draw(state, user, nextBeacon, identity) {
   if (ceremony.approvedBy === user.username) throw fail(403, 'Kilidi onaylayan kişi çekilişi başlatamaz.');
   if (!Number.isSafeInteger(ceremony.announcedRound)) throw fail(409, 'Duyurulan tur yok.');
   if (known(state, ceremony.excel.sha256, ceremony.listHash)) ceremony.earlierCeremony = true;
+  if (!Array.isArray(ceremony.denetim) || !ceremony.denetim.some(event => event.tur === 'onay')) {
+    const approvedAt = ceremony.approvedAt || Date.now();
+    const lockedAt = ceremony.lockedAt && ceremony.lockedAt <= approvedAt ? ceremony.lockedAt : approvedAt;
+    const body = {
+      excelSha256: ceremony.excel.sha256,
+      listHash: ceremony.listHash,
+      exclusionSha256: ceremony.exclusion ? ceremony.exclusion.sha256 : null,
+      uploadedBy: ceremony.uploadedBy,
+      lockedBy: ceremony.lockedBy || ceremony.uploadedBy
+    };
+    ceremony.denetim = appendEvent(ceremony.denetim, 'kilit', body, lockedAt);
+    ceremony.denetim = appendEvent(ceremony.denetim, 'onay', { ...body, announcedRound: ceremony.announcedRound, approvedBy: ceremony.approvedBy }, approvedAt);
+  }
   const beacon = await nextBeacon(ceremony.announcedRound + 1);
   const session = await createSession(ceremony.people, ceremony.excluded, ceremony.prizes, beacon);
   if (session.record.listHash !== ceremony.listHash || session.record.announcedRound !== ceremony.announcedRound || session.record.round !== ceremony.announcedRound + 1) {
@@ -250,6 +288,16 @@ async function draw(state, user, nextBeacon, identity) {
   ceremony.status = 'cekilis';
   ceremony.drawnBy = user.username;
   ceremony.drawnAt = Date.now();
+  ceremony.denetim = appendEvent(ceremony.denetim, 'cekilis', {
+    excelSha256: ceremony.excel.sha256,
+    listHash: ceremony.listHash,
+    announcedRound: ceremony.announcedRound,
+    round: beacon.round,
+    randomness: beacon.randomness,
+    signature: beacon.signature || '',
+    drawnBy: ceremony.drawnBy,
+    approvedBy: ceremony.approvedBy
+  }, ceremony.drawnAt);
   ceremony.round = beacon.round;
   ceremony.randomness = beacon.randomness;
   ceremony.signature = beacon.signature;
@@ -274,6 +322,21 @@ async function draw(state, user, nextBeacon, identity) {
     round: session.record.round,
     randomness: beacon.randomness,
     signature: beacon.signature || '',
+    lockedBy: ceremony.lockedBy || ceremony.uploadedBy,
+    lockedAt: ceremony.lockedAt,
+    approvedBy: ceremony.approvedBy,
+    approvedAt: ceremony.approvedAt,
+    drawnBy: ceremony.drawnBy,
+    drawnAt: ceremony.drawnAt,
+    publishedAt: ceremony.drawnAt,
+    kaynak: {
+      algorithmVersion: identity.algorithmVersion,
+      releaseVersion: identity.releaseVersion,
+      sourceCommit: identity.sourceCommit,
+      publicKey: identity.release.publicKey,
+      signature: identity.release.signature,
+      files: identity.release.manifest.files
+    },
     prizes: session.record.prizes,
     results: session.results.map(prize => ({
       title: prize.title,
@@ -283,6 +346,8 @@ async function draw(state, user, nextBeacon, identity) {
       winners: prize.winners.map(winner => ({ name: winner.name, company: winner.company, label: winner.label, prize: winner.prize }))
     }))
   };
+  ceremony.denetim = appendEvent(ceremony.denetim, 'yayin', { proofSha256: proofSha256(ceremony.proof) }, ceremony.drawnAt);
+  ceremony.proof.denetim = ceremony.denetim;
   return state;
 }
 

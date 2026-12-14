@@ -66,6 +66,23 @@ async function openDbStore(pool, retentionDays) {
         [JSON.stringify(next)]
       );
       state = next;
+    },
+    async appendAudit(events) {
+      if (!events || !events.length) return;
+      try {
+        for (const event of events) {
+          await pool.query(
+            'INSERT INTO ' + SCHEMA + '.olay (tur, ozet, govde) VALUES ($1, $2, $3::jsonb)',
+            [event.tur, event.ozet, JSON.stringify(event)]
+          );
+        }
+      } catch (error) {
+        if (error && (error.code === '42P01' || error.code === '42501')) {
+          process.stderr.write('Olay tablosu yazılamadı.\n');
+          return;
+        }
+        throw error;
+      }
     }
   };
 }
