@@ -24,7 +24,7 @@ cd C:\LimakCekilisSahne
 git clone https://github.com/YusufKenanTurak/limak-cekilis-sahne.git .
 ```
 
-Depo özeldir. GitHub hesabınız bu depoyu okuyabilmelidir. Klon `C:\LimakCekilisSahne` klasörünün içine iner. Başka bir klasöre klonlayıp buraya kopyalamayın; sürüm etiketi git kaydından okunur.
+Depo herkese açıktır. Klon `C:\LimakCekilisSahne` klasörünün içine iner. Başka bir klasöre klonlayıp buraya kopyalamayın; sürüm etiketi git kaydından okunur.
 
 ## 3. Bağımlılıklar, sahne dosyası ve sürüm etiketi
 

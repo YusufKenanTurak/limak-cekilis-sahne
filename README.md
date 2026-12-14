@@ -1,6 +1,6 @@
 # Limak One çekiliş sahnesi
 
-Kurum içi tören uygulaması. Genel prova sitesinden ve `app.limak.com.tr/cekilis` yayınından ayrıdır.
+Kurum içi tören uygulaması. Genel prova sitesinden ve `app.limak.com.tr/cekilis` yayınından ayrıdır. Kaynak kodu herkese açıktır. Veritabanı parolası, uygulama parolaları ve `data\yayin-ozel.pem` bu depoda yoktur.
 
 Kazananı `public-draw.js` içindeki `winnersFromBeacon` seçer. Ekrandaki algoritma etiketi bu dosyadaki sürümle aynı kaynaktan gelir.
 
