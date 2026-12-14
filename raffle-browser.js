@@ -13,8 +13,10 @@ const STORE = 'limak-raffle-v4';
 const LEDGER = 'limak-raffle-ledger-v1';
 const IDLE_SPEED = 5;
 const DRAW_SPEED = 32;
-const LAND_SLOW = 6;
-const LAND_DECEL = 1.8;
+const LAND_SLOW = 5;
+const STOP_BOOST = 0.5;
+const STOP_BOOST_SPEED = 62;
+const STOP_DECEL = 2.6;
 const DEFAULT_PRIZES = [
   ['Spa Keyfi Çekilişi', "Limak Eurasia Luxury Hotel 5'li Spa Paketi"],
   ['Limak Skopje Luxury Hotel Çekilişi', 'Limak Skopje Luxury Hotel · 2 Gece 3 Gün'],
@@ -671,13 +673,11 @@ function boot() {
       if (finished) return;
       finished = true;
       curtainGo = null;
-      const hide = () => {
-        curtain.classList.add('out');
-        setTimeout(() => { curtain.hidden = true; curtain.classList.remove('out'); video.pause(); }, 850);
-      };
+      curtain.hidden = true;
+      curtain.classList.remove('out');
+      video.pause();
       const index = firstUndrawn();
-      if (index >= 0 && goTo(index, true)) whenIntroShown(hide);
-      else hide();
+      if (index >= 0) playLogo(() => goTo(index, true));
     };
     const start = () => {
       if (!curtainGo) return;
@@ -729,13 +729,17 @@ function boot() {
       let index = names.indexOf(name);
       if (index < 0) { names = names.concat(name); index = names.length - 1; }
       const count = names.length;
-      const velocity = Math.max(speed, DRAW_SPEED * .8);
-      const distance = LAND_SLOW * LAND_DECEL + (velocity - LAND_SLOW) * LAND_DECEL / 3;
-      const to = Math.ceil(pos + distance + LAND_SLOW * .45);
-      const cruise = Math.max(0, (to - pos - distance) / LAND_SLOW);
+      const v0 = Math.max(speed, DRAW_SPEED * .9);
+      const vBoost = Math.max(STOP_BOOST_SPEED, v0 * 1.5);
+      const boostDist = v0 * STOP_BOOST + (vBoost - v0) * STOP_BOOST / 3;
+      const drop = vBoost - LAND_SLOW;
+      const decelDist = LAND_SLOW * STOP_DECEL + drop * STOP_DECEL / 3;
+      const travel = boostDist + decelDist;
+      const to = Math.ceil(pos + travel + LAND_SLOW * .75);
+      const cruise = Math.max(0, (to - pos - travel) / LAND_SLOW);
       const slot = ((to % count) + count) % count;
       if (slot !== index) { const copy = names.slice(); [copy[slot], copy[index]] = [copy[index], copy[slot]]; names = copy; }
-      landing = { from: pos, to, v: velocity, dist: distance, cruise, start: performance.now(), resolve };
+      landing = { from: pos, to, v0, vBoost, travel, cruise, start: performance.now(), resolve };
     });
   }
   function burst() {
@@ -1043,7 +1047,7 @@ function boot() {
       const next = nextUndrawn();
       if (next < 0) { closeCelebration(); showSummary(); return; }
       closeCelebration();
-      playLogo(() => goTo(next, true));
+      goTo(next, true);
       return;
     }
     if (session && (opened[cur] || 0) > 0) { beginSpin(); return; }
@@ -1156,16 +1160,21 @@ function boot() {
     if (landing) {
       const elapsed = (now - landing.start) / 1000;
       const slow = LAND_SLOW;
-      const drop = landing.v - slow;
-      if (elapsed < LAND_DECEL) {
-        const remaining = 1 - elapsed / LAND_DECEL;
-        pos = landing.from + slow * elapsed + drop * LAND_DECEL / 3 * (1 - remaining * remaining * remaining);
+      if (elapsed < STOP_BOOST) {
+        speed = landing.v0 + (landing.vBoost - landing.v0) * (elapsed / STOP_BOOST) * (elapsed / STOP_BOOST);
+        pos = landing.from + landing.v0 * elapsed + (landing.vBoost - landing.v0) * elapsed * elapsed * elapsed / (3 * STOP_BOOST * STOP_BOOST);
+      } else if (elapsed < STOP_BOOST + STOP_DECEL) {
+        const e = elapsed - STOP_BOOST;
+        const remaining = 1 - e / STOP_DECEL;
+        const drop = landing.vBoost - slow;
+        const boostEnd = landing.from + landing.v0 * STOP_BOOST + (landing.vBoost - landing.v0) * STOP_BOOST / 3;
+        pos = boostEnd + slow * e + drop * STOP_DECEL / 3 * (1 - remaining * remaining * remaining);
         speed = slow + drop * remaining * remaining;
-      } else if (elapsed < LAND_DECEL + landing.cruise) {
-        pos = landing.from + landing.dist + slow * (elapsed - LAND_DECEL);
+      } else if (elapsed < STOP_BOOST + STOP_DECEL + landing.cruise) {
+        pos = landing.from + landing.travel + slow * (elapsed - STOP_BOOST - STOP_DECEL);
         speed = slow;
       } else {
-        const settle = elapsed - LAND_DECEL - landing.cruise;
+        const settle = elapsed - STOP_BOOST - STOP_DECEL - landing.cruise;
         speed = 0;
         pos = landing.to + .14 * Math.exp(-settle * 14) * Math.sin(settle * 34);
         if (settle >= .45) { pos = landing.to; const done = landing.resolve; landing = null; speed = 0; targetSpeed = 0; done(); }
