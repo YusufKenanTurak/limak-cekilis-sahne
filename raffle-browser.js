@@ -12,6 +12,11 @@ const makara = require('./makara');
 const SOURCE = 'kaynak/public-draw.js';
 const STORE = 'limak-raffle-v4';
 const LEDGER = 'limak-raffle-ledger-v1';
+function stageName(prize) {
+  const many = !!(prize && (Array.isArray(prize.slots) && prize.slots.length > 1 || Number(prize.count) > 1));
+  if (many && String(prize.title || '').trim()) return String(prize.title).trim();
+  return String(prize && (prize.prize || prize.title) || '');
+}
 const IDLE_SPEED = 5;
 const DRAW_SPEED = makara.DRAW_SPEED;
 const reelTiming = makara.reelTiming;
@@ -541,7 +546,7 @@ function boot() {
     panel.style.removeProperty('--bg');
     const last = index === list.length - 1;
     $('prKicker').textContent = media.kind === 'apple' ? (last ? 'Büyük ödül' : 'Sıradaki ödül') : (last ? 'BÜYÜK ÖDÜL' : 'SIRADAKİ ÖDÜL');
-    $('prName').textContent = prize.prize;
+    $('prName').textContent = stageName(prize);
     const obj = $('prObj');
     obj.replaceChildren();
     const shine = $('prShine');
@@ -556,7 +561,7 @@ function boot() {
         panel.style.removeProperty('--ar');
         panel.style.removeProperty('--bg');
         $('prKicker').textContent = last ? 'BÜYÜK ÖDÜL' : 'SIRADAKİ ÖDÜL';
-        $('prName').textContent = prize.prize;
+        $('prName').textContent = stageName(prize);
         obj.replaceChildren();
         const fallback = stillMedia(String(prize.prize || '').toLocaleLowerCase('tr-TR'));
         if (fallback.kind === 'photo') panel.classList.add('photoMode');
@@ -641,7 +646,7 @@ function boot() {
     const ruleBottom = document.createElement('div'); ruleBottom.className = 'rule b';
     const award = document.createElement('div'); award.className = 'pz';
     const small = document.createElement('small'); small.textContent = shown(index).length > 1 ? 'KAZANDILAR' : 'KAZANDI';
-    const awardName = document.createElement('span'); awardName.textContent = prize.prize;
+    const awardName = document.createElement('span'); awardName.textContent = stageName(prize);
     award.append(small, awardName);
     text.append(heading, rule, lineup, ruleBottom, award);
     const next = document.createElement('button');
@@ -773,10 +778,11 @@ function boot() {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'chip' + (index === cur && sel < 0 && (prizeDone(index) || introFor === cur) ? ' cur' : '') + (index === sel ? ' sel' : '');
-      chip.title = prize.prize;
+      chip.title = stageName(prize);
       chip.onclick = () => pick(index);
+      const many = Array.isArray(prize.slots) && prize.slots.length > 1 || Number(prize.count) > 1;
       const n = document.createElement('div'); n.className = 'n'; n.textContent = kindLabel(prize.prize);
-      const t = document.createElement('div'); t.className = 't'; t.textContent = shortLabel(prize.prize);
+      const t = document.createElement('div'); t.className = 't'; t.textContent = many ? stageName(prize) : shortLabel(prize.prize);
       const w = document.createElement('div'); w.className = 'w'; w.textContent = shown(index).map(winner => winner.name).join(', ');
       chip.append(n, t, w);
       $('strip').appendChild(chip);
@@ -1212,4 +1218,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName };
