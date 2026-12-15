@@ -126,7 +126,10 @@
   .reel::before { background:linear-gradient(180deg, rgba(4,12,32,.97), transparent); }
   .reel::after { background:linear-gradient(0deg, rgba(4,12,32,.97), transparent); }
   .pr { position:absolute; inset:0; z-index:15; overflow:hidden; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse 60% 55% at 50% 55%, rgba(4,12,34,.25), rgba(4,12,34,.7)), url(marka/dalga.jpg) center/cover; }
-  .pr .top { position:absolute; top:6vh; left:0; right:0; text-align:center; padding:0 8vw; }
+  .pr .top { position:absolute; top:6vh; left:0; right:0; text-align:center; padding:0 8vw; z-index:4; }
+  .pr .coins { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:3; }
+  .pr .coin { position:absolute; top:-14vh; border-radius:50%; background:radial-gradient(circle at 32% 30%, #fff8dc 0%, #ffe39a 26%, #f2c14e 58%, #b8860b 100%); box-shadow:inset 0 0 0 .12vmin rgba(255,248,220,.75), inset 0 -.28vmin .35vmin rgba(110,60,0,.5), 0 .45vmin .9vmin rgba(0,0,0,.28); animation:coinFall linear infinite; }
+  @keyframes coinFall { from { transform:translate3d(0,-14vh,0) rotate(0deg); } to { transform:translate3d(var(--dx),116vh,0) rotate(var(--spin)); } }
   .pr .top .k { font-size:1.6vw; letter-spacing:.42em; color:#f2c14e; font-weight:700; }
   .pr .top .p { font-size:3.4vw; font-weight:800; margin-top:.8vh; line-height:1.15; }
   .pr .stagep { position:relative; width:68vmin; height:44vmin; margin-top:8vh; }
@@ -330,6 +333,6 @@
   </div>
 </div>
 <div class="toast" id="toast" hidden><span id="toastText"></span><button class="b" id="toastBtn" type="button">Geri al</button></div>
-<script src="raffle.bundle.js?v=7"></script>
+<script src="raffle.bundle.js?v=8"></script>
 </body>
 </html>

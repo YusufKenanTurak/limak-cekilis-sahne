@@ -1,0 +1,29 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const { isGold, tickCount, tickSamples, goldPieces } = require('./raffle-browser');
+
+test('makara her isimde tıkırdar, boşta susar', () => {
+  assert.equal(tickCount(1.2, 1.8, true), 0);
+  assert.equal(tickCount(1.8, 2.1, true), 1);
+  assert.equal(tickCount(1.1, 6.4, true), 2);
+  assert.equal(tickCount(1.1, 6.4, false), 0);
+  assert.equal(tickCount(4.2, 4.0, true), 0);
+  const data = tickSamples(48000);
+  assert.ok(data.length > 1000 && data.length < 1600);
+  let peak = 0;
+  for (let i = 0; i < 500; i++) peak = Math.max(peak, Math.abs(data[i]));
+  assert.ok(peak > 0.35);
+  assert.ok(Math.abs(data[data.length - 1]) < 0.08);
+});
+
+test('altın görselinde paralar yukarıdan düşüyor sayılır', () => {
+  assert.equal(isGold({ prize: 'Yarım Altın' }), true);
+  assert.equal(isGold({ prize: 'iPhone 18', title: 'iPhone Çekilişi' }), false);
+  const pieces = goldPieces(24);
+  assert.equal(pieces.length, 24);
+  assert.ok(pieces.every(piece => piece.delay <= 0 && piece.left >= 0 && piece.left < 100 && piece.duration >= 3));
+  assert.ok(pieces.some(piece => piece.delay < -1));
+  assert.equal(fs.readFileSync('raffle-browser.js', 'utf8').includes('playLogo'), false);
+});

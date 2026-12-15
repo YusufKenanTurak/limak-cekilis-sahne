@@ -17,6 +17,43 @@ function stageName(prize) {
   if (many && String(prize.title || '').trim()) return String(prize.title).trim();
   return String(prize && (prize.prize || prize.title) || '');
 }
+function isGold(prize) {
+  return /alt[ıi]n/i.test(String(prize && (prize.prize || prize.title) || ''));
+}
+function tickCount(previous, next, active) {
+  if (!active) return 0;
+  const step = Math.floor(next) - Math.floor(previous);
+  if (step < 1) return 0;
+  return Math.min(step, 2);
+}
+function tickSamples(rate) {
+  const length = Math.max(1, Math.floor(rate * 0.028));
+  const data = new Float32Array(length);
+  let noise = 0.16;
+  for (let i = 0; i < length; i++) {
+    const t = i / rate;
+    const env = Math.exp(-t * 150);
+    noise = noise * 0.62 + (((i * 17) % 100) / 100 - 0.5) * 0.38;
+    const body = Math.sin(2 * Math.PI * 2400 * t) * 0.48 + Math.sin(2 * Math.PI * 640 * t) * 0.22;
+    data[i] = (body + noise * 0.45) * env;
+  }
+  return data;
+}
+function goldPieces(count) {
+  const pieces = [];
+  for (let i = 0; i < count; i++) {
+    const duration = 3.1 + (i % 6) * 0.55;
+    pieces.push({
+      left: (i * 41) % 100,
+      size: 1.15 + (i % 5) * 0.42,
+      duration,
+      delay: -((i * 0.47) % duration),
+      dx: ((i % 9) - 4) * 16,
+      spin: 200 + (i % 6) * 80
+    });
+  }
+  return pieces;
+}
 const IDLE_SPEED = 5;
 const DRAW_SPEED = makara.DRAW_SPEED;
 const reelTiming = makara.reelTiming;
@@ -499,13 +536,6 @@ function boot() {
       sounds[name] = clip;
     } catch { /* Ses çalmazsa kutlama yazısı durur. */ }
   }
-  function whenIntroShown(done) {
-    const start = performance.now();
-    (function wait() {
-      if (!$('pr').hidden || performance.now() - start > 3000) done();
-      else setTimeout(wait, 40);
-    })();
-  }
   function closeIntro() {
     const panel = $('pr');
     const video = panel.querySelector('video');
@@ -514,6 +544,7 @@ function boot() {
     panel.className = 'pr intro';
     panel.style.removeProperty('--ar');
     panel.style.removeProperty('--bg');
+    goldRain(false);
   }
   function placeStill(obj, media, prize) {
     const shine = $('prShine');
@@ -584,9 +615,32 @@ function boot() {
         setTimeout(() => { if (video.isConnected) video.play().catch(() => {}); }, 900);
       }
     } else placeStill(obj, media, prize);
+    goldRain(isGold(prize));
     panel.hidden = false;
     introFor = index;
     return true;
+  }
+  function goldRain(on) {
+    const panel = $('pr');
+    const old = panel.querySelector('.coins');
+    if (old) old.remove();
+    if (!on) return;
+    const layer = document.createElement('div');
+    layer.className = 'coins';
+    layer.setAttribute('aria-hidden', 'true');
+    goldPieces(24).forEach(piece => {
+      const coin = document.createElement('span');
+      coin.className = 'coin';
+      coin.style.left = piece.left + '%';
+      coin.style.width = piece.size + 'vmin';
+      coin.style.height = piece.size + 'vmin';
+      coin.style.animationDuration = piece.duration + 's';
+      coin.style.animationDelay = piece.delay + 's';
+      coin.style.setProperty('--dx', piece.dx + 'px');
+      coin.style.setProperty('--spin', piece.spin + 'deg');
+      layer.appendChild(coin);
+    });
+    panel.appendChild(layer);
   }
   function celebrateVideo() {
     if (!celebrateClip) {
@@ -680,7 +734,7 @@ function boot() {
       curtain.classList.remove('out');
       video.pause();
       const index = firstUndrawn();
-      if (index >= 0) playLogo(() => goTo(index, true));
+      if (index >= 0) goTo(index, true);
     };
     const start = () => {
       if (!curtainGo) return;
@@ -693,30 +747,6 @@ function boot() {
     };
     curtainGo = start;
     curtain.onclick = start;
-  }
-  function playLogo(after) {
-    const panel = $('lo');
-    const video = panel.querySelector('video');
-    panel.classList.remove('out');
-    panel.hidden = false;
-    video.preload = 'auto';
-    let finished = false;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      const hide = () => {
-        panel.classList.add('out');
-        setTimeout(() => { if (panel.classList.contains('out')) { panel.hidden = true; panel.classList.remove('out'); video.pause(); } }, 750);
-      };
-      if (after && after()) whenIntroShown(hide);
-      else hide();
-    };
-    video.onended = finish;
-    video.onerror = finish;
-    panel.onclick = finish;
-    try { video.currentTime = 0; } catch { /* Logo filmi başa alınamadı. */ }
-    video.playbackRate = 1;
-    video.play().catch(finish);
   }
   function backToPick() {
     if (revealing || landing || spinning || waiting) return;
@@ -1027,7 +1057,34 @@ function boot() {
       updateButton();
     }
   }
+  let audioCtx = null;
+  let tickBuffer = null;
+  function armAudio() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    try {
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      if (!tickBuffer) {
+        const data = tickSamples(audioCtx.sampleRate);
+        const buffer = audioCtx.createBuffer(1, data.length, audioCtx.sampleRate);
+        buffer.getChannelData(0).set(data);
+        tickBuffer = buffer;
+      }
+    } catch { /* Tarayıcı sesi kapattıysa makara sessiz döner. */ }
+  }
+  function playTick() {
+    if (!audioCtx || !tickBuffer) return;
+    const source = audioCtx.createBufferSource();
+    const gain = audioCtx.createGain();
+    source.buffer = tickBuffer;
+    gain.gain.value = 0.22;
+    source.connect(gain);
+    gain.connect(audioCtx.destination);
+    try { source.start(); } catch { /* Tıkır atlanır, dönüş sürer. */ }
+  }
   function mainAction() {
+    armAudio();
     if (curtainGo) { curtainGo(); return; }
     if (revealing || landing) return;
     if (spinning) { if (stopReady) finishSpin(); return; }
@@ -1148,16 +1205,20 @@ function boot() {
     else if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && $('sum').hidden && !revealing && !landing && !spinning && !waiting) { event.preventDefault(); goTo(cur + (event.key === 'ArrowRight' ? 1 : -1)); }
   });
   addEventListener('resize', () => { reelH = 0; });
+  addEventListener('pointerdown', armAudio);
   let last = performance.now();
   (function frame(now) {
     const dt = Math.min(.05, (now - last) / 1000);
     last = now;
+    const before = pos;
     if (landing) {
       const motion = makara.landingMotion((now - landing.start) / 1000, landing, reelTiming);
       speed = motion.speed;
       pos = motion.pos;
       if (motion.settled) { pos = landing.to; const done = landing.resolve; landing = null; speed = 0; targetSpeed = 0; done(); }
     } else if (!$('wrap').hidden) { speed += (targetSpeed - speed) * Math.min(1, dt * (targetSpeed > speed ? 6 : 2.5)); pos += speed * dt; }
+    const hearing = (spinning || landing) && speed > 0.4 && $('sum').hidden && $('pr').hidden && $('cel').hidden;
+    for (let i = 0; i < tickCount(before, pos, hearing); i++) playTick();
     if (!$('wrap').hidden && $('sum').hidden && $('pr').hidden && $('cel').hidden) renderReel();
     requestAnimationFrame(frame);
   })(last);
@@ -1218,4 +1279,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces };
