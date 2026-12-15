@@ -177,7 +177,8 @@ function createApp(options) {
         try { await store.appendAudit(added); }
         catch { process.stderr.write('Olay kaydı yazılamadı.\n'); }
       }
-      await store.write(state);
+      try { await store.write(state); }
+      catch { process.stderr.write('Kayıt yazılamadı.\n'); }
       return await toren.view(user, state, identity);
     });
   }
@@ -185,7 +186,8 @@ function createApp(options) {
   function load(user) {
     return locked(async () => {
       const state = toren.sweep(store.read(), now());
-      await store.write(state);
+      try { await store.write(state); }
+      catch { process.stderr.write('Kayıt yazılamadı.\n'); }
       return await toren.view(user, state, identity);
     });
   }

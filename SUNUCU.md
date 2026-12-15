@@ -214,4 +214,4 @@ $env:PG_ADMIN_PASSWORD = 'buraya-yazın'
 node .\scripts\sema-kur.js
 ```
 
-Tablo yoksa çekiliş yine yapılır. Sonuç dosyasındaki zincir durur. Veritabanındaki kopya, bu betik çalışınca uygulama hesabına güncelleme ve silme vermez.
+Bu betik `sahne.kayit`, `sahne.kullanici`, `sahne.olay`, `sahne.yukleme` ve `sahne.sonuc` tablolarını kurar. Yüklenen Excel ve hariç dosyası `yukleme` tablosuna, sonuç dosyasını oluşturan kayıt `sonuc` tablosuna, kilit ve onay zinciri `olay` tablosuna eklenir. Uygulama hesabı bu üç tabloda satır güncelleyemez ve silemez. Veritabanı yazısı zaman aşımına düşerse veya hata verirse çekiliş yine tamamlanır; o anki kayıt süreç belleğinde kalır.

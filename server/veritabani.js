@@ -4,6 +4,9 @@ const { Pool } = require('pg');
 const { readEnv } = require('./kullanicilar');
 const { emptyState } = require('./depo');
 const { SCHEMA, APP_USER } = require('./sema');
+const { proofSha256 } = require('./denetim');
+
+const WRITE_MS = 4000;
 
 function setting(file, name) {
   if (process.env[name]) return process.env[name];
@@ -47,6 +50,40 @@ function openPool(home) {
   return pool;
 }
 
+function limited(work) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error('sure')), WRITE_MS);
+    work.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
+  });
+}
+
+function note(label, error) {
+  const code = error && error.code ? ' ' + error.code : '';
+  process.stderr.write(label + code + '\n');
+}
+
+async function keepUpload(pool, file, kind, user) {
+  if (!file || !file.bytes || !file.sha256) return;
+  const bytes = Buffer.from(file.bytes, 'base64');
+  if (!bytes.length) return;
+  await limited(pool.query(
+    'INSERT INTO ' + SCHEMA + '.yukleme (tur, dosya_adi, sha256, bayt, yukleyen) ' +
+    'SELECT $1, $2, $3, $4, $5 WHERE NOT EXISTS (SELECT 1 FROM ' + SCHEMA + '.yukleme WHERE tur = $1 AND sha256 = $3)',
+    [kind, String(file.fileName || 'dosya').slice(0, 180), file.sha256, bytes, String(user || '').slice(0, 80)]
+  ));
+}
+
+async function keepResult(pool, ceremony) {
+  const proof = ceremony && ceremony.proof;
+  if (!proof || !proof.excelSha256) return;
+  const digest = proofSha256(proof);
+  await limited(pool.query(
+    'INSERT INTO ' + SCHEMA + '.sonuc (excel_sha256, liste_ozeti, tur_no, ceken, sonuc_ozeti, sonuc) ' +
+    'SELECT $1, $2, $3, $4, $5, $6::jsonb WHERE NOT EXISTS (SELECT 1 FROM ' + SCHEMA + '.sonuc WHERE sonuc_ozeti = $5)',
+    [proof.excelSha256, proof.listHash || '', Number.isInteger(proof.round) ? proof.round : null, String(proof.drawnBy || '').slice(0, 80), digest, JSON.stringify(proof)]
+  ));
+}
+
 async function openDbStore(pool, retentionDays) {
   let found;
   try {
@@ -61,28 +98,32 @@ async function openDbStore(pool, retentionDays) {
   return {
     read() { return state; },
     async write(next) {
-      await pool.query(
-        'INSERT INTO ' + SCHEMA + '.kayit (id, durum) VALUES (1, $1::jsonb) ON CONFLICT (id) DO UPDATE SET durum = EXCLUDED.durum, guncellendi = now()',
-        [JSON.stringify(next)]
-      );
       state = next;
+      const ceremony = next && next.ceremony;
+      try {
+        await limited(pool.query(
+          'INSERT INTO ' + SCHEMA + '.kayit (id, durum) VALUES (1, $1::jsonb) ON CONFLICT (id) DO UPDATE SET durum = EXCLUDED.durum, guncellendi = now()',
+          [JSON.stringify(next)]
+        ));
+      } catch (error) { note('Kayıt yazılamadı.', error); }
+      if (!ceremony) return;
+      try { await keepUpload(pool, ceremony.excel, 'liste', ceremony.uploadedBy); }
+      catch (error) { note('Yüklenen dosya yazılamadı.', error); }
+      try { await keepUpload(pool, ceremony.exclusion, 'haric', ceremony.uploadedBy); }
+      catch (error) { note('Hariç dosya yazılamadı.', error); }
+      try { await keepResult(pool, ceremony); }
+      catch (error) { note('Sonuç yazılamadı.', error); }
     },
     async appendAudit(events) {
       if (!events || !events.length) return;
       try {
         for (const event of events) {
-          await pool.query(
+          await limited(pool.query(
             'INSERT INTO ' + SCHEMA + '.olay (tur, ozet, govde) VALUES ($1, $2, $3::jsonb)',
             [event.tur, event.ozet, JSON.stringify(event)]
-          );
+          ));
         }
-      } catch (error) {
-        if (error && (error.code === '42P01' || error.code === '42501')) {
-          process.stderr.write('Olay tablosu yazılamadı.\n');
-          return;
-        }
-        throw error;
-      }
+      } catch (error) { note('Olay tablosu yazılamadı.', error); }
     }
   };
 }

@@ -73,15 +73,47 @@ async function ensureSchema(adminUser, adminPassword, database) {
       'govde jsonb NOT NULL)'
     );
     await client.query(
+      'CREATE TABLE IF NOT EXISTS ' + SCHEMA + '.yukleme (' +
+      'id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ' +
+      'zaman timestamptz NOT NULL DEFAULT now(), ' +
+      'tur text NOT NULL CHECK (tur IN (\'liste\', \'haric\')), ' +
+      'dosya_adi text NOT NULL, ' +
+      'sha256 text NOT NULL, ' +
+      'bayt bytea NOT NULL, ' +
+      'yukleyen text NOT NULL)'
+    );
+    await client.query(
+      'CREATE TABLE IF NOT EXISTS ' + SCHEMA + '.sonuc (' +
+      'id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ' +
+      'zaman timestamptz NOT NULL DEFAULT now(), ' +
+      'excel_sha256 text NOT NULL, ' +
+      'liste_ozeti text NOT NULL, ' +
+      'tur_no integer, ' +
+      'ceken text NOT NULL, ' +
+      'sonuc_ozeti text NOT NULL, ' +
+      'sonuc jsonb NOT NULL)'
+    );
+    await client.query(
       'CREATE OR REPLACE FUNCTION ' + SCHEMA + '.olay_degismez() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION \'olay kaydi degistirilemez\'; END $$'
+    );
+    await client.query(
+      'CREATE OR REPLACE FUNCTION ' + SCHEMA + '.satir_degismez() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION \'satir degistirilemez\'; END $$'
     );
     await client.query('DROP TRIGGER IF EXISTS olay_degismez ON ' + SCHEMA + '.olay');
     await client.query('CREATE TRIGGER olay_degismez BEFORE UPDATE OR DELETE ON ' + SCHEMA + '.olay FOR EACH ROW EXECUTE PROCEDURE ' + SCHEMA + '.olay_degismez()');
+    await client.query('DROP TRIGGER IF EXISTS yukleme_degismez ON ' + SCHEMA + '.yukleme');
+    await client.query('CREATE TRIGGER yukleme_degismez BEFORE UPDATE OR DELETE ON ' + SCHEMA + '.yukleme FOR EACH ROW EXECUTE PROCEDURE ' + SCHEMA + '.satir_degismez()');
+    await client.query('DROP TRIGGER IF EXISTS sonuc_degismez ON ' + SCHEMA + '.sonuc');
+    await client.query('CREATE TRIGGER sonuc_degismez BEFORE UPDATE OR DELETE ON ' + SCHEMA + '.sonuc FOR EACH ROW EXECUTE PROCEDURE ' + SCHEMA + '.satir_degismez()');
     await client.query('REVOKE ALL ON SCHEMA ' + SCHEMA + ' FROM PUBLIC');
     await client.query('GRANT USAGE ON SCHEMA ' + SCHEMA + ' TO ' + ident(APP_USER));
     await client.query('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ' + SCHEMA + ' TO ' + ident(APP_USER));
     await client.query('REVOKE UPDATE, DELETE ON ' + SCHEMA + '.olay FROM ' + ident(APP_USER));
     await client.query('GRANT SELECT, INSERT ON ' + SCHEMA + '.olay TO ' + ident(APP_USER));
+    await client.query('REVOKE UPDATE, DELETE ON ' + SCHEMA + '.yukleme FROM ' + ident(APP_USER));
+    await client.query('GRANT SELECT, INSERT ON ' + SCHEMA + '.yukleme TO ' + ident(APP_USER));
+    await client.query('REVOKE UPDATE, DELETE ON ' + SCHEMA + '.sonuc FROM ' + ident(APP_USER));
+    await client.query('GRANT SELECT, INSERT ON ' + SCHEMA + '.sonuc TO ' + ident(APP_USER));
     await client.query('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ' + SCHEMA + ' TO ' + ident(APP_USER));
     await client.query('ALTER DEFAULT PRIVILEGES IN SCHEMA ' + SCHEMA + ' GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ' + ident(APP_USER));
     process.stdout.write('Şema hazır: ' + SCHEMA + ' / ' + database + '\n');
