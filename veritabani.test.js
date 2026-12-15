@@ -48,6 +48,47 @@ test('olay tablosu yoksa denetim yazısı çekilişi düşürmez', async () => {
   assert.equal(store.read().ceremony, null);
 });
 
+test('başarısız giriş olay kaydına yazılır ve parola yazılmaz', async () => {
+  const events = [];
+  let failWrite = false;
+  const { server } = createApp({
+    root: __dirname,
+    users: [userRecord('operator', 'operator', 'Operatör', 'operator-test')],
+    store: {
+      read() { return emptyState(90); },
+      async write() {},
+      async appendAudit(batch) {
+        if (failWrite) throw Error('olay kapalı');
+        events.push(...batch);
+      }
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  async function attempt(password) {
+    return fetch(base + '/api/giris', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Cekilis': '1' },
+      body: JSON.stringify({ username: 'operator', password })
+    });
+  }
+  try {
+    const failed = await attempt('yanlis-parola');
+    assert.equal(failed.status, 401);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].tur, 'giris_red');
+    assert.equal(events[0].govde.kullanici, 'operator');
+    assert.equal(events[0].govde.neden, 'parola');
+    assert.equal(events[0].govde.deneme, 1);
+    assert.equal(JSON.stringify(events).includes('yanlis-parola'), false);
+    failWrite = true;
+    const again = await attempt('baska-yanlis');
+    assert.equal(again.status, 401);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 test('kayıt yazısı hata verse de Excel yüklemesi tamamlanır', async () => {
   const bytes = excel.xlsxBytes('Katılımcılar', [['İsim', 'Soyisim', 'Şirket'], ['Ayşe', 'Yılmaz', 'Limak']]);
   const { server } = createApp({
