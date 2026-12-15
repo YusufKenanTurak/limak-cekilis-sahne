@@ -74,13 +74,21 @@ test('başarısız giriş olay kaydına yazılır ve parola yazılmaz', async ()
   }
   try {
     const failed = await attempt('yanlis-parola');
+    const failedBody = await failed.json();
     assert.equal(failed.status, 401);
+    assert.equal(failedBody.error, 'Giriş yapılamadı.');
     assert.equal(events.length, 1);
     assert.equal(events[0].tur, 'giris_red');
     assert.equal(events[0].govde.kullanici, 'operator');
     assert.equal(events[0].govde.neden, 'parola');
     assert.equal(events[0].govde.deneme, 1);
     assert.equal(JSON.stringify(events).includes('yanlis-parola'), false);
+    const opened = await attempt('operator-test');
+    assert.equal(opened.status, 200);
+    assert.equal(events[1].tur, 'giris');
+    assert.equal(events[1].govde.kullanici, 'operator');
+    assert.equal(events[1].govde.rol, 'operator');
+    assert.equal(JSON.stringify(events).includes('operator-test'), false);
     failWrite = true;
     const again = await attempt('baska-yanlis');
     assert.equal(again.status, 401);

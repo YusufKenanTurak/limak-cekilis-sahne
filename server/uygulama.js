@@ -193,13 +193,9 @@ function createApp(options) {
     });
   }
 
-  async function noteRejection(username, neden, count) {
+  async function noteLogin(tur, govde) {
     if (!store.appendAudit) return;
-    const event = appendEvent([], 'giris_red', {
-      kullanici: String(username || '').slice(0, 80),
-      neden,
-      deneme: count
-    }, now())[0];
+    const event = appendEvent([], tur, govde, now())[0];
     try { await store.appendAudit([event]); }
     catch { process.stderr.write('Giriş kaydı yazılamadı.\n'); }
   }
@@ -226,7 +222,7 @@ function createApp(options) {
       const password = String(body.password || '').replace(/^[\s\uFEFF]+|[\s\uFEFF]+$/g, '');
       const limited = failures.get(username) || { count: 0, until: 0 };
       if (limited.until > now()) {
-        await noteRejection(username, 'kilit', limited.count);
+        await noteLogin('giris_red', { kullanici: String(username || '').slice(0, 80), neden: 'kilit', deneme: limited.count });
         throw fail(429, 'Çok fazla deneme. Bir süre sonra yeniden deneyin.');
       }
       const user = users.get(username);
@@ -236,10 +232,11 @@ function createApp(options) {
         limited.count += 1;
         if (limited.count >= 8) limited.until = now() + 15 * 60 * 1000;
         failures.set(username, limited);
-        await noteRejection(username, user ? 'parola' : 'yok', limited.count);
-        throw fail(401, 'Giriş yapılamadı. Kullanıcı adı küçük harfle yazılır: yonetici, operator, onaylayan, denetci, izleyici.');
+        await noteLogin('giris_red', { kullanici: String(username || '').slice(0, 80), neden: user ? 'parola' : 'yok', deneme: limited.count });
+        throw fail(401, 'Giriş yapılamadı.');
       }
       failures.delete(username);
+      await noteLogin('giris', { kullanici: user.username, rol: user.role });
       const id = crypto.randomBytes(24).toString('hex');
       sessions.set(id, { username: user.username, role: user.role, display: user.display, expires: now() + 8 * 60 * 60 * 1000 });
       const view = await load(sessions.get(id));

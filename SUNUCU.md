@@ -214,4 +214,4 @@ $env:PG_ADMIN_PASSWORD = 'buraya-yazın'
 node .\scripts\sema-kur.js
 ```
 
-Bu betik `sahne.kayit`, `sahne.kullanici`, `sahne.olay`, `sahne.yukleme` ve `sahne.sonuc` tablolarını kurar. Yüklenen Excel ve hariç dosyası `yukleme` tablosuna, sonuç dosyasını oluşturan kayıt `sonuc` tablosuna, kilit, onay zinciri ve başarısız giriş denemesi `olay` tablosuna eklenir. Parola bu tabloya yazılmaz. Uygulama hesabı bu üç tabloda satır güncelleyemez ve silemez. Veritabanı yazısı zaman aşımına düşerse veya hata verirse çekiliş yine tamamlanır; o anki kayıt süreç belleğinde kalır.
+Bu betik `sahne.kayit`, `sahne.kullanici`, `sahne.olay`, `sahne.yukleme` ve `sahne.sonuc` tablolarını kurar. Yüklenen Excel ve hariç dosyası `yukleme` tablosuna, sonuç dosyasını oluşturan kayıt `sonuc` tablosuna, kilit, onay zinciri, başarılı giriş ve başarısız giriş denemesi `olay` tablosuna eklenir. Parola bu tabloya yazılmaz. Uygulama hesabı bu üç tabloda satır güncelleyemez ve silemez. Veritabanı yazısı zaman aşımına düşerse veya hata verirse çekiliş yine tamamlanır; o anki kayıt süreç belleğinde kalır.
