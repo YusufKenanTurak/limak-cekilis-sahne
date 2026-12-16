@@ -26,4 +26,7 @@ test('altın görselinde paralar yukarıdan düşüyor sayılır', () => {
   assert.ok(pieces.every(piece => piece.delay <= 0 && piece.left >= 0 && piece.left < 100 && piece.duration >= 3));
   assert.ok(pieces.some(piece => piece.delay < -1));
   assert.equal(fs.readFileSync('raffle-browser.js', 'utf8').includes('playLogo'), false);
+  const page = fs.readFileSync('web/index.html', 'utf8');
+  assert.match(page, /\.pr\.photoMode \.spin \{ animation:photoIn 1s cubic-bezier\(\.2,\.9,\.3,1\) both; \}/);
+  assert.equal(page.includes('sway'), false);
 });

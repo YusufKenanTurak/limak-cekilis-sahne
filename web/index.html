@@ -141,9 +141,8 @@
   .pr .shine::after { content:""; position:absolute; top:-20%; bottom:-20%; width:30%; left:0; transform:translate3d(-140%,0,0) skewX(-20deg); background:linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation:glint 3.5s 2s ease-in-out infinite; }
   @keyframes glint { 0% { transform:translate3d(-140%,0,0) skewX(-20deg); } 40%,100% { transform:translate3d(440%,0,0) skewX(-20deg); } }
   .pr .floor { position:absolute; left:50%; bottom:-4vmin; width:44vmin; height:6vmin; margin-left:-22vmin; border-radius:50%; background:radial-gradient(ellipse, rgba(0,0,0,.55), transparent 70%); }
-  @keyframes sway { 0%,100% { transform:translate3d(0,0,0) rotateY(0deg); } 25% { transform:translate3d(0,-1.5vh,0) rotateY(28deg); } 50% { transform:translate3d(0,0,0) rotateY(0deg); } 75% { transform:translate3d(0,-1.5vh,0) rotateY(-28deg); } }
   .pr.photoMode .stagep { width:80vmin; height:52vmin; margin-top:-2vh; }
-  .pr.photoMode .spin { animation:photoIn 1s cubic-bezier(.2,.9,.3,1) both, sway 7s 1.4s ease-in-out infinite; }
+  .pr.photoMode .spin { animation:photoIn 1s cubic-bezier(.2,.9,.3,1) both; }
   .pr.photoMode .floor { display:none; }
   .pr.photoMode .obj img { width:100%; height:100%; object-fit:cover; border-radius:2.4vmin; border:.6vmin solid #f2c14e; box-shadow:0 30px 60px rgba(0,0,0,.6), 0 0 60px rgba(242,193,78,.35); filter:none; }
   .pr.photoMode .obj img.plogo { position:absolute; left:50%; bottom:-6.5vmin; width:auto; height:13vmin; max-width:48vmin; object-fit:contain; transform:translateX(-50%); background:#fff; padding:1.4vmin 2.6vmin; border:.4vmin solid #f2c14e; border-radius:1.8vmin; z-index:2; box-shadow:0 10px 30px rgba(0,0,0,.25); animation:prIn .6s 1.4s both; }
@@ -248,7 +247,7 @@
   </div>
   <div class="cel" id="cel" hidden></div>
   <div class="lo" id="lo" hidden><video muted playsinline preload="none" src="marka/limak-one-gecis.mp4"></video></div>
-  <div class="perde" id="perde" hidden><video muted playsinline preload="none" poster="marka/perde-kapali-1080.jpg" src="marka/perde-acilis-1080.mp4"></video></div>
+  <div class="perde" id="perde" hidden><video muted playsinline preload="none" poster="marka/perde-kapali-1080.jpg" src="marka/perde-acilis-1080.mp4?v=2"></video></div>
   <div class="lgo" aria-hidden="true"><img src="marka/limak-one-slogan-beyaz.png" alt=""></div>
   <canvas id="fx"></canvas>
 </div>
