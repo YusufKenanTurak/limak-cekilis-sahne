@@ -535,8 +535,20 @@ function boot() {
   }
   function warmPrize(index) {
     const list = session ? session.results : prizes;
-    const media = prizeMedia(list[index]);
-    if (media && (media.kind === 'apple' || media.kind === 'film')) takeVideo(media.src);
+    const prize = list[index];
+    if (!prize) return;
+    const media = prizeMedia(prize);
+    if (!media || !media.src) return;
+    if (media.kind === 'apple' || media.kind === 'film') {
+      takeVideo(media.src);
+      return;
+    }
+    const image = new Image();
+    image.src = media.src;
+    if (media.logo) {
+      const logo = new Image();
+      logo.src = media.logo;
+    }
   }
   function kindLabel(prize) {
     const name = String(prize || '');
@@ -850,22 +862,32 @@ function boot() {
   function showCurtain() {
     const curtain = $('perde');
     const video = curtain.querySelector('video');
-    curtain.classList.remove('out');
+    curtain.classList.remove('out', 'playing');
     curtain.hidden = false;
     video.preload = 'auto';
     video.pause();
     try { video.currentTime = 0; } catch { /* Perde karesi bekleniyor. */ }
+    if (video.dataset.posterOff !== '1') {
+      video.dataset.posterOff = '1';
+      video.addEventListener('playing', () => {
+        video.removeAttribute('poster');
+        curtain.classList.add('playing');
+      });
+    }
     let finished = false;
     const finish = () => {
       if (finished) return;
       finished = true;
       curtainGo = null;
-      curtain.hidden = true;
-      curtain.classList.remove('out');
-      video.pause();
+      video.onended = null;
+      video.onerror = null;
+      curtain.onclick = null;
       stopOpening();
       const index = firstUndrawn();
       if (index >= 0) goTo(index, true);
+      curtain.hidden = true;
+      curtain.classList.remove('out', 'playing');
+      video.pause();
     };
     const start = () => {
       if (!curtainGo) return;

@@ -58,7 +58,9 @@ test('perde sesi görüntüyle gider, çekiliş müziği durdurunca iner', () =>
   assert.equal(openingSeek(0, 0, 15.5), null);
   assert.equal(openingSeek(-1, 0, 15.5), null);
   const source = fs.readFileSync('raffle-browser.js', 'utf8');
-  assert.match(fs.readFileSync('web/index.html', 'utf8'), /perde-acilis-1080\.mp4\?v=6/);
+  assert.match(fs.readFileSync('web/index.html', 'utf8'), /perde-acilis-1080\.mp4\?v=7/);
+  assert.match(source, /video\.removeAttribute\('poster'\)/);
+  assert.match(source, /if \(index >= 0\) goTo\(index, true\);\s*curtain\.hidden = true;/);
   assert.match(source, /ses\/acilis\.mp3\?v=1/);
   assert.match(source, /ses\/upbeat\.mp3\?v=1/);
   assert.match(source, /function startDrawMusic\(\)/);
