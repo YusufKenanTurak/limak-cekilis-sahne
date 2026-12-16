@@ -19,6 +19,6 @@ test('varsayılan hediyeler oteller, yarım altın, Boyner ve iPhone 17 Pro', ()
   assert.equal(prizes.at(-1), 'iPhone 17 Pro');
   assert.equal(prizes.includes('iPhone 17'), false);
   const source = require('fs').readFileSync('raffle-browser.js', 'utf8');
-  assert.match(source, /iphone\\s\*17\\s\*pro\/\.test\(name\)\) return \{ kind: 'film', src: 'odul-gorselleri\/01-iphone-17-pro\.mp4'/);
+  assert.match(source, /iphone\\s\*17\\s\*pro\/\.test\(name\)\) return \{ kind: 'film', src: 'odul-gorselleri\/01-iphone-17-pro\.mp4\?v=2'/);
   assert.match(source, /boyner[\s\S]{0,40}12-boyner\.jpg/);
 });
