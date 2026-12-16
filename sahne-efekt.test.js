@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const { isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, CLAP_LEVEL, CLAP_BED_LEVEL } = require('./raffle-browser');
+const { isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL } = require('./raffle-browser');
 
 test('makara her isimde tıkırdar, boşta susar', () => {
   assert.equal(tickCount(1.2, 1.8, true), 0);
@@ -56,15 +56,27 @@ test('tebrik alkışı her çekiliş sonunda dört kayıttan birini seçer', () 
   assert.equal(bedDuringRush(0.6, 30, 0.5, 18), true);
   assert.equal(bedDuringRush(1, 10, 0.5, 18), false);
   assert.equal(bedDuringRush(Number.NaN, 40, 0.5, 18), false);
+  assert.equal(DUCK_MS, 560);
+  assert.equal(RISE_MS, 1000);
+  assert.equal(fadeShare(0), 0);
+  assert.equal(fadeShare(0.5), 0.5);
+  assert.equal(fadeShare(1), 1);
+  assert.equal(fadeShare(0.25), 0.15625);
+  assert.equal(fadeShare(-1), 0);
+  assert.equal(fadeShare(2), 1);
+  assert.equal(fadeShare(Number.NaN), 0);
   const source = fs.readFileSync('raffle-browser.js', 'utf8');
   assert.equal(source.includes('music.volume = base'), false);
   assert.match(source, /function prepareClaps\(\)/);
   assert.match(source, /function duckDrawMusic\(clap\)/);
   assert.match(source, /function quietDrawMusic\(\)/);
+  assert.match(source, /function riseDrawMusic\(\)/);
+  assert.match(source, /function glideVolume\(clip, level, ms\)/);
   assert.match(source, /duckDrawMusic\(clip\)/);
-  assert.match(source, /music\.volume = target/);
+  assert.match(source, /clip\.volume = target/);
+  assert.match(source, /clip\.volume = start \+ \(target - start\) \* fadeShare\(done\)/);
+  assert.match(source, /addEventListener\('ended', open, \{ once: true \}\)/);
   assert.match(source, /bedDuringRush\(elapsed, speed, reelTiming\.boost, reelTiming\.draw\)/);
-  assert.equal(source.includes('glideVolume'), false);
   assert.match(source, /playClap\(Math\.random\(\)\)/);
   assert.match(source, /video\.currentTime >= 1\.45/);
   assert.equal(source.includes("sound('tezahurat'); playClap"), false);

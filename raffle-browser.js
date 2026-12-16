@@ -79,6 +79,8 @@ const SPIN_LEVEL = 0.5;
 const HOLD_LEVEL = 0.2;
 const CLAP_LEVEL = 1;
 const CLAP_BED_LEVEL = 0.1;
+const DUCK_MS = 560;
+const RISE_MS = 1000;
 const SYNC_GAP = 0.12;
 function openingSeek(videoTime, audioTime, duration) {
   const video = Number(videoTime);
@@ -108,6 +110,12 @@ function bedDuringRush(elapsed, speed, boost, drawSpeed) {
   const draw = Number(drawSpeed);
   if (!Number.isFinite(time) || !Number.isFinite(pace) || !Number.isFinite(burst) || !Number.isFinite(draw)) return false;
   return time >= 0 && (time < burst || pace > draw);
+}
+function fadeShare(done) {
+  const value = Number(done);
+  if (!Number.isFinite(value)) return 0;
+  const t = Math.min(1, Math.max(0, value));
+  return t * t * (3 - 2 * t);
 }
 const PREVIOUS_PRIZES = ['iPhone Duo Çekilişi', 'iPad Air Çekilişi', 'AirPods Pro Çekilişi', 'Kahve Makinesi Çekilişi', 'MacBook Air Çekilişi', 'Oyuncu Kulaklığı Çekilişi', 'Masaj Keyfi Çekilişi', 'Limak Ambassadore Otel Tatili Çekilişi', 'PlayStation 5 Çekilişi', 'Alışveriş Çeki Çekilişi'];
 
@@ -653,42 +661,60 @@ function boot() {
     levelToken += 1;
     if (drawAudio) drawAudio.pause();
   }
-  function pinDrawMusic(level) {
-    const music = drawClip();
+  function glideVolume(clip, level, ms) {
     const target = level;
+    const from = Number(clip.volume);
+    const start = Number.isFinite(from) ? from : target;
     levelToken += 1;
     const token = levelToken;
-    const until = performance.now() + 220;
-    const apply = now => {
+    const began = performance.now();
+    const step = now => {
       if (token !== levelToken) return;
-      music.volume = target;
-      if (now < until) requestAnimationFrame(apply);
+      const done = ms <= 0 ? 1 : Math.min(1, (now - began) / ms);
+      clip.volume = start + (target - start) * fadeShare(done);
+      if (done < 1) requestAnimationFrame(step);
     };
-    music.volume = target;
-    requestAnimationFrame(apply);
+    requestAnimationFrame(step);
   }
   function startDrawMusic() {
     const clip = drawClip();
     drawBed = 'spin';
-    levelToken += 1;
     clip.loop = true;
-    clip.volume = musicLevel('spin');
     try { clip.currentTime = 0; } catch { /* Parça başı bekleniyor. */ }
+    const target = musicLevel('spin');
+    const from = Number(clip.volume);
     clip.play().catch(() => {});
+    if (Number.isFinite(from) && from + 0.02 < target) glideVolume(clip, target, RISE_MS);
+    else { levelToken += 1; clip.volume = target; }
   }
   function holdDrawMusic() {
-    if (drawBed === 'quiet') return;
+    if (drawBed !== 'spin') return;
     drawBed = 'hold';
-    pinDrawMusic(musicLevel('hold'));
+    glideVolume(drawClip(), musicLevel('hold'), DUCK_MS);
   }
   function quietDrawMusic() {
     if (drawBed === 'quiet') return;
     drawBed = 'quiet';
-    pinDrawMusic(musicLevel('quiet'));
+    glideVolume(drawClip(), musicLevel('quiet'), DUCK_MS);
+  }
+  function riseDrawMusic() {
+    if (drawBed === 'spin' || drawBed === 'rise') return;
+    drawBed = 'rise';
+    glideVolume(drawClip(), musicLevel('spin'), RISE_MS);
   }
   function duckDrawMusic(clap) {
     if (!clap) return;
     quietDrawMusic();
+    let opened = false;
+    const open = () => {
+      if (opened) return;
+      opened = true;
+      riseDrawMusic();
+    };
+    clap.addEventListener('ended', open, { once: true });
+    const length = Number(clap.duration);
+    const wait = Number.isFinite(length) && length > 0.3 ? Math.ceil(length * 1000) + 80 : 5400;
+    setTimeout(open, wait);
   }
   function bindOpening(video) {
     if (video.dataset.bed === '1') return;
@@ -1493,4 +1519,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };
