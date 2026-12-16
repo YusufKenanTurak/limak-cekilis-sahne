@@ -78,6 +78,7 @@ const OPENING_LEVEL = 0.5;
 const SPIN_LEVEL = 0.5;
 const HOLD_LEVEL = 0.25;
 const CLAP_LEVEL = 1;
+const CLAP_BED_LEVEL = 0.1;
 const SYNC_GAP = 0.12;
 function openingSeek(videoTime, audioTime, duration) {
   const video = Number(videoTime);
@@ -97,7 +98,7 @@ function musicLevel(phase) {
 function duckedLevel(volume) {
   const current = Number(volume);
   if (!Number.isFinite(current) || current <= 0) return 0;
-  return current * 0.5;
+  return CLAP_BED_LEVEL;
 }
 const PREVIOUS_PRIZES = ['iPhone Duo Çekilişi', 'iPad Air Çekilişi', 'AirPods Pro Çekilişi', 'Kahve Makinesi Çekilişi', 'MacBook Air Çekilişi', 'Oyuncu Kulaklığı Çekilişi', 'Masaj Keyfi Çekilişi', 'Limak Ambassadore Otel Tatili Çekilişi', 'PlayStation 5 Çekilişi', 'Alışveriş Çeki Çekilişi'];
 
@@ -667,30 +668,19 @@ function boot() {
   }
   function duckDrawMusic(clap) {
     const music = drawClip();
-    const from = Number(music.volume);
-    const base = Number.isFinite(from) && from > 0 ? from : 0;
-    const target = duckedLevel(base);
+    const target = duckedLevel(music.volume);
     levelToken += 1;
     const token = levelToken;
     const length = clap ? Number(clap.duration) : 0;
     const wait = Number.isFinite(length) && length > 0.3 ? Math.ceil(length * 1000) + 150 : 5400;
     const until = performance.now() + wait;
-    let restored = false;
     const hold = now => {
-      if (restored || token !== levelToken) return;
+      if (token !== levelToken) return;
       music.volume = target;
       if (now < until) requestAnimationFrame(hold);
     };
     music.volume = target;
     requestAnimationFrame(hold);
-    const restore = () => {
-      if (restored || token !== levelToken) return;
-      restored = true;
-      levelToken += 1;
-      music.volume = base;
-    };
-    if (clap) clap.addEventListener('ended', restore, { once: true });
-    setTimeout(restore, wait);
   }
   function bindOpening(video) {
     if (video.dataset.bed === '1') return;
@@ -1493,4 +1483,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, CLAP_LEVEL, DEFAULT_PRIZES };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };
