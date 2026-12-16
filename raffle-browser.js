@@ -478,7 +478,7 @@ function boot() {
     if (/airpods/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/03-airpods.mp4', ar: '1800/1050', bg: '#ececee', fade: true };
     if (/kahve|philips/.test(name)) return { kind: 'film', src: 'odul-gorselleri/04-kahve.mp4', ar: '16/9', end: 19.9 };
     if (/dyson/.test(name)) return { kind: 'film', src: 'odul-gorselleri/05-dyson.mp4', ar: '1098/618' };
-    if (/iphone\s*17\s*pro/.test(name)) return { kind: 'film', src: 'odul-gorselleri/01-iphone-17-pro.mp4?v=4', ar: '16/9' };
+    if (/iphone\s*17\s*pro/.test(name)) return { kind: 'film', src: 'odul-gorselleri/01-iphone-17-pro.mp4?v=5', ar: '16/9' };
     if (/iphone\s*duo|katlan/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/01-iphone-duo.mp4', ar: '966/640', bg: '#fff' };
     if (/iphone/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/01-iphone-17-1080.mp4', ar: '1/1', bg: '#fff' };
     return stillMedia(name);
@@ -499,6 +499,13 @@ function boot() {
       video.setAttribute('playsinline', '');
       video.preload = 'auto';
       video.loop = false;
+      video.onended = () => {
+        video.pause();
+        const at = video.duration - 0.04;
+        if (Number.isFinite(at) && at > 0) {
+          try { video.currentTime = at; } catch { /* Son kare ekranda kalır. */ }
+        }
+      };
       video.src = src;
       videoCache[src] = video;
     }
