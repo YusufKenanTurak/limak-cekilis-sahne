@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const { isGold, tickCount, tickSamples, goldPieces } = require('./raffle-browser');
+const { isGold, tickCount, tickSamples, goldPieces, nextClap } = require('./raffle-browser');
 
 test('makara her isimde tıkırdar, boşta susar', () => {
   assert.equal(tickCount(1.2, 1.8, true), 0);
@@ -29,4 +29,15 @@ test('altın görselinde paralar yukarıdan düşüyor sayılır', () => {
   const page = fs.readFileSync('web/index.html', 'utf8');
   assert.match(page, /\.pr\.photoMode \.spin \{ animation:photoIn 1s cubic-bezier\(\.2,\.9,\.3,1\) both; \}/);
   assert.equal(page.includes('sway'), false);
+});
+
+test('tebrik alkışı dört kayıttan birini seçer ve aynısını arka arkaya çalmaz', () => {
+  assert.equal(nextClap(-1, 0), 0);
+  assert.equal(nextClap(-1, 0.99), 3);
+  assert.equal(nextClap(0, 0), 1);
+  assert.equal(nextClap(3, 0.8), 0);
+  assert.equal(fs.existsSync('web/ses/alkis-1.mp3'), true);
+  assert.equal(fs.existsSync('web/ses/alkis-2.mp3'), true);
+  assert.equal(fs.existsSync('web/ses/alkis-3.mp3'), true);
+  assert.equal(fs.existsSync('web/ses/alkis-4.mp3'), true);
 });

@@ -14,11 +14,14 @@ test('varsayılan hediyeler oteller, yarım altın, Boyner ve iPhone 17 Pro', ()
   ]);
   assert.equal(prizes.some(prize => /skopje|cyprus|kıbrıs/i.test(prize)), false);
   assert.equal(prizes.includes('Yarım Altın'), true);
+  assert.equal(DEFAULT_PRIZES.find(prize => prize.prize === 'Yarım Altın').count, 2);
+  assert.equal(DEFAULT_PRIZES.find(prize => prize.prize === 'Boyner 25.000 TL Hediye Çeki').count, 2);
+  assert.equal(DEFAULT_PRIZES.filter(prize => prize.count !== 1 && prize.prize !== 'Yarım Altın' && prize.prize !== 'Boyner 25.000 TL Hediye Çeki').length, 0);
   assert.equal(prizes.some(prize => /dyson|ipad/i.test(prize)), false);
   assert.equal(prizes.includes('Boyner 25.000 TL Hediye Çeki'), true);
   assert.equal(prizes.at(-1), 'iPhone 17 Pro');
   assert.equal(prizes.includes('iPhone 17'), false);
   const source = require('fs').readFileSync('raffle-browser.js', 'utf8');
-  assert.match(source, /iphone\\s\*17\\s\*pro\/\.test\(name\)\) return \{ kind: 'film', src: 'odul-gorselleri\/01-iphone-17-pro\.mp4\?v=3'/);
+  assert.match(source, /iphone\\s\*17\\s\*pro\/\.test\(name\)\) return \{ kind: 'film', src: 'odul-gorselleri\/01-iphone-17-pro\.mp4\?v=4'/);
   assert.match(source, /boyner[\s\S]{0,40}12-boyner\.jpg/);
 });

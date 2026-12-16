@@ -58,15 +58,23 @@ const IDLE_SPEED = 5;
 const DRAW_SPEED = makara.DRAW_SPEED;
 const reelTiming = makara.reelTiming;
 const DEFAULT_PRIZES = [
-  ['Limak Limra Hotel & Resort Çekilişi', 'Limak Limra Hotel & Resort · 2 Gece 3 Gün'],
-  ['Limak Arcadia Sport Resort Çekilişi', 'Limak Arcadia Sport Resort · 2 Gece 3 Gün'],
-  ['Limak Atlantis Deluxe Hotel Çekilişi', 'Limak Atlantis Deluxe Hotel & Resort · 2 Gece 3 Gün'],
-  ['Limak Lara Deluxe Hotel Çekilişi', 'Limak Lara Deluxe Hotel & Resort · 2 Gece 3 Gün'],
-  ['Limak Eurasia Luxury Hotel Spa Çekilişi', "Limak Eurasia Luxury Hotel 5'li Spa Paketi"],
-  ['Yarım Altın Çekilişi', 'Yarım Altın'],
-  ['Boyner Hediye Çeki Çekilişi', 'Boyner 25.000 TL Hediye Çeki'],
-  ['iPhone 17 Pro Çekilişi', 'iPhone 17 Pro']
-].map(([title, prize]) => ({ title, prize, count: 1, slots: null }));
+  ['Limak Limra Hotel & Resort Çekilişi', 'Limak Limra Hotel & Resort · 2 Gece 3 Gün', 1],
+  ['Limak Arcadia Sport Resort Çekilişi', 'Limak Arcadia Sport Resort · 2 Gece 3 Gün', 1],
+  ['Limak Atlantis Deluxe Hotel Çekilişi', 'Limak Atlantis Deluxe Hotel & Resort · 2 Gece 3 Gün', 1],
+  ['Limak Lara Deluxe Hotel Çekilişi', 'Limak Lara Deluxe Hotel & Resort · 2 Gece 3 Gün', 1],
+  ['Limak Eurasia Luxury Hotel Spa Çekilişi', "Limak Eurasia Luxury Hotel 5'li Spa Paketi", 1],
+  ['Yarım Altın Çekilişi', 'Yarım Altın', 2],
+  ['Boyner Hediye Çeki Çekilişi', 'Boyner 25.000 TL Hediye Çeki', 2],
+  ['iPhone 17 Pro Çekilişi', 'iPhone 17 Pro', 1]
+].map(([title, prize, count]) => ({ title, prize, count, slots: null }));
+const CLAP_COUNT = 4;
+function nextClap(previous, roll) {
+  const value = Number(roll);
+  const scaled = Number.isFinite(value) ? value : 0;
+  const index = Math.min(CLAP_COUNT - 1, Math.max(0, Math.floor(scaled * CLAP_COUNT)));
+  if (index !== previous) return index;
+  return (index + 1) % CLAP_COUNT;
+}
 const PREVIOUS_PRIZES = ['iPhone Duo Çekilişi', 'iPad Air Çekilişi', 'AirPods Pro Çekilişi', 'Kahve Makinesi Çekilişi', 'MacBook Air Çekilişi', 'Oyuncu Kulaklığı Çekilişi', 'Masaj Keyfi Çekilişi', 'Limak Ambassadore Otel Tatili Çekilişi', 'PlayStation 5 Çekilişi', 'Alışveriş Çeki Çekilişi'];
 
 async function verifiedBeacon(round) {
@@ -122,6 +130,7 @@ function boot() {
   let targetSpeed = 0;
   let landing = null;
   let introFor = -1;
+  let lastClap = -1;
   let sel = -1;
   let spinning = false;
   let stopReady = false;
@@ -469,7 +478,7 @@ function boot() {
     if (/airpods/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/03-airpods.mp4', ar: '1800/1050', bg: '#ececee', fade: true };
     if (/kahve|philips/.test(name)) return { kind: 'film', src: 'odul-gorselleri/04-kahve.mp4', ar: '16/9', end: 19.9 };
     if (/dyson/.test(name)) return { kind: 'film', src: 'odul-gorselleri/05-dyson.mp4', ar: '1098/618' };
-    if (/iphone\s*17\s*pro/.test(name)) return { kind: 'film', src: 'odul-gorselleri/01-iphone-17-pro.mp4?v=3', ar: '16/9' };
+    if (/iphone\s*17\s*pro/.test(name)) return { kind: 'film', src: 'odul-gorselleri/01-iphone-17-pro.mp4?v=4', ar: '16/9' };
     if (/iphone\s*duo|katlan/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/01-iphone-duo.mp4', ar: '966/640', bg: '#fff' };
     if (/iphone/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/01-iphone-17-1080.mp4', ar: '1/1', bg: '#fff' };
     return stillMedia(name);
@@ -713,7 +722,7 @@ function boot() {
     setTimeout(() => { if (!box.hidden) { video.play().catch(() => {}); video.classList.add('on'); } }, 300);
     setTimeout(() => { if (!box.hidden) { glowL.classList.add('go1'); sound('patlama'); burst(); } }, 1000);
     setTimeout(() => { if (!box.hidden) glowR.classList.add('go1'); }, 1350);
-    setTimeout(() => { if (!box.hidden) { sound('tezahurat'); sound('alkis'); } }, 1200);
+    setTimeout(() => { if (!box.hidden) { sound('tezahurat'); lastClap = nextClap(lastClap, Math.random()); sound('alkis-' + (lastClap + 1)); } }, 1200);
     setTimeout(() => { if (!box.hidden) sound('havaifisek'); }, 1500);
     const upcoming = nextUndrawn();
     if (upcoming >= 0) setTimeout(() => warmPrize(upcoming), 800);
@@ -1280,4 +1289,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, DEFAULT_PRIZES };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, nextClap, DEFAULT_PRIZES };
