@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const { isGold, tickCount, tickSamples, goldPieces, nextClap } = require('./raffle-browser');
+const { isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, CLAP_LEVEL } = require('./raffle-browser');
 
 test('makara her isimde tıkırdar, boşta susar', () => {
   assert.equal(tickCount(1.2, 1.8, true), 0);
@@ -45,4 +45,24 @@ test('tebrik alkışı her çekiliş sonunda dört kayıttan birini seçer', () 
   assert.equal(fs.existsSync('web/ses/alkis-2.mp3'), true);
   assert.equal(fs.existsSync('web/ses/alkis-3.mp3'), true);
   assert.equal(fs.existsSync('web/ses/alkis-4.mp3'), true);
+});
+
+test('perde sesi görüntüyle gider, çekiliş müziği durdurunca iner', () => {
+  assert.equal(musicLevel('opening'), 0.5);
+  assert.equal(musicLevel('spin'), 0.5);
+  assert.equal(musicLevel('hold'), 0.25);
+  assert.equal(CLAP_LEVEL, 1);
+  assert.equal(openingSeek(1, 1.05, 15.5), null);
+  assert.equal(openingSeek(4, 3.5, 15.5), 4);
+  assert.equal(openingSeek(15.48, 10, 15.5), null);
+  assert.equal(openingSeek(0, 0, 15.5), null);
+  assert.equal(openingSeek(-1, 0, 15.5), null);
+  const source = fs.readFileSync('raffle-browser.js', 'utf8');
+  assert.match(source, /ses\/acilis\.mp3\?v=1/);
+  assert.match(source, /ses\/upbeat\.mp3\?v=1/);
+  assert.match(source, /function startDrawMusic\(\)/);
+  assert.match(source, /function holdDrawMusic\(\)/);
+  assert.match(source, /gain\.gain\.value = 0\.22/);
+  assert.equal(fs.existsSync('web/ses/acilis.mp3'), true);
+  assert.equal(fs.existsSync('web/ses/upbeat.mp3'), true);
 });

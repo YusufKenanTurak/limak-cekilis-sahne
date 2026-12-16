@@ -74,6 +74,26 @@ function nextClap(roll) {
   const unit = scaled - Math.floor(scaled);
   return Math.min(CLAP_COUNT - 1, Math.max(0, Math.floor(unit * CLAP_COUNT)));
 }
+const OPENING_LEVEL = 0.5;
+const SPIN_LEVEL = 0.5;
+const HOLD_LEVEL = 0.25;
+const CLAP_LEVEL = 1;
+const SYNC_GAP = 0.12;
+function openingSeek(videoTime, audioTime, duration) {
+  const video = Number(videoTime);
+  const audio = Number(audioTime);
+  if (!Number.isFinite(video) || video < 0) return null;
+  const length = Number(duration);
+  const end = Number.isFinite(length) && length > 0.05 ? length : Infinity;
+  if (video >= end - 0.05) return null;
+  if (!Number.isFinite(audio) || Math.abs(video - audio) > SYNC_GAP) return Math.min(video, end - 0.05);
+  return null;
+}
+function musicLevel(phase) {
+  if (phase === 'hold') return HOLD_LEVEL;
+  if (phase === 'spin') return SPIN_LEVEL;
+  return OPENING_LEVEL;
+}
 const PREVIOUS_PRIZES = ['iPhone Duo Çekilişi', 'iPad Air Çekilişi', 'AirPods Pro Çekilişi', 'Kahve Makinesi Çekilişi', 'MacBook Air Çekilişi', 'Oyuncu Kulaklığı Çekilişi', 'Masaj Keyfi Çekilişi', 'Limak Ambassadore Otel Tatili Çekilişi', 'PlayStation 5 Çekilişi', 'Alışveriş Çeki Çekilişi'];
 
 async function verifiedBeacon(round) {
@@ -130,6 +150,9 @@ function boot() {
   let landing = null;
   let introFor = -1;
   let clapAudio = null;
+  let openingAudio = null;
+  let drawAudio = null;
+  let levelToken = 0;
   let sel = -1;
   let spinning = false;
   let stopReady = false;
@@ -557,7 +580,7 @@ function boot() {
     clapAudio = Array.from({ length: CLAP_COUNT }, (_, index) => {
       const clip = new Audio('ses/alkis-' + (index + 1) + '.mp3?v=2');
       clip.preload = 'auto';
-      clip.volume = 0.9;
+      clip.volume = CLAP_LEVEL;
       clip.load();
       return clip;
     });
@@ -575,6 +598,72 @@ function boot() {
       clip.addEventListener('canplay', start, { once: true });
       clip.load();
     }
+  }
+  function openingClip() {
+    if (openingAudio) return openingAudio;
+    openingAudio = new Audio('ses/acilis.mp3?v=1');
+    openingAudio.preload = 'auto';
+    openingAudio.loop = false;
+    openingAudio.volume = musicLevel('opening');
+    openingAudio.load();
+    return openingAudio;
+  }
+  function drawClip() {
+    if (drawAudio) return drawAudio;
+    drawAudio = new Audio('ses/upbeat.mp3?v=1');
+    drawAudio.preload = 'auto';
+    drawAudio.loop = true;
+    drawAudio.volume = musicLevel('spin');
+    drawAudio.load();
+    return drawAudio;
+  }
+  function prepareBeds() {
+    openingClip();
+    drawClip();
+  }
+  function stopOpening() {
+    if (openingAudio) openingAudio.pause();
+  }
+  function stopDrawMusic() {
+    levelToken += 1;
+    if (drawAudio) drawAudio.pause();
+  }
+  function glideVolume(clip, target, ms) {
+    const token = ++levelToken;
+    const from = clip.volume;
+    const began = performance.now();
+    const step = now => {
+      if (token !== levelToken) return;
+      const done = ms <= 0 ? 1 : Math.min(1, (now - began) / ms);
+      clip.volume = from + (target - from) * done;
+      if (done < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  function startDrawMusic() {
+    const clip = drawClip();
+    levelToken += 1;
+    clip.loop = true;
+    clip.volume = musicLevel('spin');
+    try { clip.currentTime = 0; } catch { /* Parça başı bekleniyor. */ }
+    clip.play().catch(() => {});
+  }
+  function holdDrawMusic() {
+    glideVolume(drawClip(), musicLevel('hold'), 500);
+  }
+  function bindOpening(video) {
+    if (video.dataset.bed === '1') return;
+    video.dataset.bed = '1';
+    const bed = openingClip();
+    const follow = () => {
+      if (video.paused && bed.paused) return;
+      const at = openingSeek(video.currentTime, bed.currentTime, bed.duration);
+      if (at == null) return;
+      try { bed.currentTime = at; } catch { /* Ses karesi henüz yok. */ }
+    };
+    video.addEventListener('timeupdate', follow);
+    video.addEventListener('pause', stopOpening);
+    video.addEventListener('ended', stopOpening);
   }
   function closeIntro() {
     const panel = $('pr');
@@ -607,6 +696,7 @@ function boot() {
     } else shine.style.display = 'none';
   }
   function showIntro(index) {
+    stopDrawMusic();
     const list = session ? session.results : prizes;
     const prize = list[index];
     if (!prize) return false;
@@ -773,6 +863,7 @@ function boot() {
       curtain.hidden = true;
       curtain.classList.remove('out');
       video.pause();
+      stopOpening();
       const index = firstUndrawn();
       if (index >= 0) goTo(index, true);
     };
@@ -783,7 +874,15 @@ function boot() {
       video.onended = finish;
       video.onerror = finish;
       video.playbackRate = 1;
-      video.play().catch(finish);
+      const bed = openingClip();
+      bed.loop = false;
+      bed.volume = musicLevel('opening');
+      try { bed.currentTime = 0; } catch { /* Açılış sesi başa alınamadı. */ }
+      try { video.currentTime = 0; } catch { /* Perde karesi bekleniyor. */ }
+      bindOpening(video);
+      const playing = video.play();
+      bed.play().catch(() => {});
+      if (playing && playing.catch) playing.catch(finish);
     };
     curtainGo = start;
     curtain.onclick = start;
@@ -900,6 +999,7 @@ function boot() {
   function goTo(index, intro) {
     const total = session ? session.results.length : prizes.length;
     if (revealing || landing || spinning || index < 0 || index >= total) return false;
+    stopDrawMusic();
     cur = index;
     sel = -1;
     closeCelebration();
@@ -967,6 +1067,7 @@ function boot() {
     if (celebrateButton) celebrateButton.textContent = nextUndrawn() >= 0 ? 'SIRADAKİ ÇEKİLİŞ' : 'TÜM KAZANANLAR';
   }
   function showSummary() {
+    stopDrawMusic();
     $('sumgrid').replaceChildren();
     session.results.forEach((prize, index) => {
       const card = document.createElement('div');
@@ -1026,12 +1127,14 @@ function boot() {
     introFor = -1;
     $('msg').textContent = '';
     updateButton();
+    startDrawMusic();
     try {
       if (!session) {
         $('label').textContent = 'Kaynak doğrulanıyor';
         await ensureSession();
       }
       if (prizeDone(cur)) {
+        stopDrawMusic();
         showCelebration(cur);
         return;
       }
@@ -1063,6 +1166,7 @@ function boot() {
     spinning = false;
     clearTimeout(stopTimer);
     revealing = true;
+    holdDrawMusic();
     const token = drawToken;
     updateButton();
     try {
@@ -1204,6 +1308,10 @@ function boot() {
     if (revealing || landing || spinning || waiting) return;
     closeIntro();
     closeCelebration();
+    const curtainVideo = $('perde').querySelector('video');
+    if (curtainVideo) curtainVideo.pause();
+    stopOpening();
+    stopDrawMusic();
     $('perde').hidden = true;
     $('lo').hidden = true;
     curtainGo = null;
@@ -1310,6 +1418,7 @@ function boot() {
     }).catch(() => {});
   }, 2000);
   prepareClaps();
+  prepareBeds();
   forgetBrowser();
   api('/api/oturum').then(state => {
     applyState(state);
@@ -1320,4 +1429,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, nextClap, DEFAULT_PRIZES };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, CLAP_LEVEL, DEFAULT_PRIZES };
