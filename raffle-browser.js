@@ -58,9 +58,6 @@ const IDLE_SPEED = 5;
 const DRAW_SPEED = makara.DRAW_SPEED;
 const reelTiming = makara.reelTiming;
 const DEFAULT_PRIZES = [
-  ['Spa Keyfi Çekilişi', "Limak Eurasia Luxury Hotel 5'li Spa Paketi"],
-  ['Limak Skopje Luxury Hotel Çekilişi', 'Limak Skopje Luxury Hotel · 2 Gece 3 Gün'],
-  ['Limak Cyprus Deluxe Hotel Çekilişi', 'Limak Cyprus Deluxe Hotel · 2 Gece 3 Gün'],
   ['Limak Limra Hotel & Resort Çekilişi', 'Limak Limra Hotel & Resort · 2 Gece 3 Gün'],
   ['Limak Arcadia Sport Resort Çekilişi', 'Limak Arcadia Sport Resort · 2 Gece 3 Gün'],
   ['Limak Atlantis Deluxe Hotel Çekilişi', 'Limak Atlantis Deluxe Hotel & Resort · 2 Gece 3 Gün'],
@@ -68,7 +65,8 @@ const DEFAULT_PRIZES = [
   ['Yarım Altın Çekilişi', 'Yarım Altın'],
   ['Dyson Çekilişi', 'Dyson V16 Piston Animal Submarine'],
   ['iPad Air Çekilişi', 'iPad Air'],
-  ['iPhone 17 Çekilişi', 'iPhone 17']
+  ['Boyner Hediye Çeki Çekilişi', 'Boyner 25.000 TL Hediye Çeki'],
+  ['iPhone 17 Pro Çekilişi', 'iPhone 17 Pro']
 ].map(([title, prize]) => ({ title, prize, count: 1, slots: null }));
 const PREVIOUS_PRIZES = ['iPhone Duo Çekilişi', 'iPad Air Çekilişi', 'AirPods Pro Çekilişi', 'Kahve Makinesi Çekilişi', 'MacBook Air Çekilişi', 'Oyuncu Kulaklığı Çekilişi', 'Masaj Keyfi Çekilişi', 'Limak Ambassadore Otel Tatili Çekilişi', 'PlayStation 5 Çekilişi', 'Alışveriş Çeki Çekilişi'];
 
@@ -448,7 +446,7 @@ function boot() {
     });
   }
   const HOTELS = [[/eurasia/, 'limak-eurasia-luxury'], [/thermal|termal/, 'limak-thermal-boutique-hotel'], [/skopje|üsküp/, 'limak-skopje-luxury'], [/cyprus|kıbrıs/, 'limak-cyprus'], [/limra/, 'limak-limra'], [/arcadia/, 'limak-arcadia'], [/atlantis/, 'limak-atlantis-deluxe-hotel-resort'], [/\blara\b/, 'limak-lara']];
-  const STILLS = [[/ipad|tablet/, '02-ipad.svg'], [/airpods/, '03-airpods.png'], [/kahve|philips/, '04-kahve.png'], [/macbook|laptop|bilgisayar/, '05-macbook.png'], [/kulakl/, '06-kulaklik.png'], [/masaj|spa/, '07-spa.jpg'], [/otel|konaklama|ambassador/, '08-otel.jpg'], [/playstation|ps5/, '09-ps5.png'], [/çek|cek|alışveriş/, '10-cek.svg'], [/altın|altin/, '11-yarim-altin.png']];
+  const STILLS = [[/iphone\s*17\s*pro/, '01-iphone-17-pro.svg'], [/ipad|tablet/, '02-ipad.svg'], [/airpods/, '03-airpods.png'], [/kahve|philips/, '04-kahve.png'], [/macbook|laptop|bilgisayar/, '05-macbook.png'], [/kulakl/, '06-kulaklik.png'], [/masaj|spa/, '07-spa.jpg'], [/otel|konaklama|ambassador/, '08-otel.jpg'], [/playstation|ps5/, '09-ps5.png'], [/boyner/, '12-boyner.svg'], [/çek|cek|alışveriş/, '10-cek.svg'], [/altın|altin/, '11-yarim-altin.png']];
   function stillPath(name) {
     const hotel = HOTELS.find(([pattern]) => pattern.test(name));
     if (hotel) return 'odul-gorselleri/oteller/' + hotel[1] + '.jpg';
@@ -471,6 +469,7 @@ function boot() {
     if (/airpods/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/03-airpods.mp4', ar: '1800/1050', bg: '#ececee', fade: true };
     if (/kahve|philips/.test(name)) return { kind: 'film', src: 'odul-gorselleri/04-kahve.mp4', ar: '16/9', end: 19.9 };
     if (/dyson/.test(name)) return { kind: 'film', src: 'odul-gorselleri/05-dyson.mp4', ar: '1098/618' };
+    if (/iphone\s*17\s*pro/.test(name)) return stillMedia(name);
     if (/iphone\s*duo|katlan/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/01-iphone-duo.mp4', ar: '966/640', bg: '#fff' };
     if (/iphone/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/01-iphone-17-1080.mp4', ar: '1/1', bg: '#fff' };
     return stillMedia(name);
@@ -510,6 +509,8 @@ function boot() {
   }
   function shortLabel(prize) {
     const name = String(prize || '');
+    if (/iphone\s*17\s*pro/i.test(name)) return 'iPhone 17 Pro';
+    if (/boyner/i.test(name)) return 'Boyner 25.000 TL';
     if (/spa/i.test(name)) return "5'li Spa Paketi";
     const hotel = name.match(/^Limak\s+(\S+)\s.*(Hotel|Resort)/i);
     if (hotel) return hotel[1] + ' Otel';
@@ -1279,4 +1280,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, DEFAULT_PRIZES };
