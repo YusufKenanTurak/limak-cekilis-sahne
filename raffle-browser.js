@@ -64,8 +64,6 @@ const DEFAULT_PRIZES = [
   ['Limak Lara Deluxe Hotel Çekilişi', 'Limak Lara Deluxe Hotel & Resort · 2 Gece 3 Gün'],
   ['Limak Eurasia Luxury Hotel Spa Çekilişi', "Limak Eurasia Luxury Hotel 5'li Spa Paketi"],
   ['Yarım Altın Çekilişi', 'Yarım Altın'],
-  ['Dyson Çekilişi', 'Dyson V16 Piston Animal Submarine'],
-  ['iPad Air Çekilişi', 'iPad Air'],
   ['Boyner Hediye Çeki Çekilişi', 'Boyner 25.000 TL Hediye Çeki'],
   ['iPhone 17 Pro Çekilişi', 'iPhone 17 Pro']
 ].map(([title, prize]) => ({ title, prize, count: 1, slots: null }));
