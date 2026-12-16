@@ -58,10 +58,10 @@ const IDLE_SPEED = 5;
 const DRAW_SPEED = makara.DRAW_SPEED;
 const reelTiming = makara.reelTiming;
 const DEFAULT_PRIZES = [
-  ['Limak Limra Hotel & Resort Çekilişi', 'Limak Limra Hotel & Resort · 2 Gece 3 Gün', 1],
-  ['Limak Arcadia Sport Resort Çekilişi', 'Limak Arcadia Sport Resort · 2 Gece 3 Gün', 1],
-  ['Limak Atlantis Deluxe Hotel Çekilişi', 'Limak Atlantis Deluxe Hotel & Resort · 2 Gece 3 Gün', 1],
-  ['Limak Lara Deluxe Hotel Çekilişi', 'Limak Lara Deluxe Hotel & Resort · 2 Gece 3 Gün', 1],
+  ['Limak Limra Hotel & Resort Çekilişi', 'Limak Limra Hotel & Resort · 3 Gece', 1],
+  ['Limak Arcadia Sport Resort Çekilişi', 'Limak Arcadia Sport Resort · 3 Gece', 1],
+  ['Limak Atlantis Deluxe Hotel Çekilişi', 'Limak Atlantis Deluxe Hotel & Resort · 3 Gece', 1],
+  ['Limak Lara Deluxe Hotel Çekilişi', 'Limak Lara Deluxe Hotel & Resort · 3 Gece', 1],
   ['Limak Eurasia Luxury Hotel Spa Çekilişi', "Limak Eurasia Luxury Hotel 5'li Spa Paketi", 1],
   ['Yarım Altın Çekilişi', 'Yarım Altın', 2],
   ['Boyner Hediye Çeki Çekilişi', 'Boyner 25.000 TL Hediye Çeki', 2],
@@ -512,7 +512,7 @@ function boot() {
   function kindLabel(prize) {
     const name = String(prize || '');
     if (/spa/i.test(name)) return 'SPA';
-    if (/gece|hotel|resort/i.test(name)) return '2 GECE 3 GÜN';
+    if (/gece|hotel|resort/i.test(name)) return '3 GECE';
     if (/alt[ıi]n/i.test(name)) return 'ALTIN';
     return 'HEDİYE';
   }

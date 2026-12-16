@@ -13,7 +13,7 @@ test('çoklu çekiliş sahnesi genel adı kullanır, tek ödül hediye adında k
   assert.equal(stageName({ title: 'iPhone Çekilişi', prize: 'iPhone 18', count: 3 }), 'iPhone Çekilişi');
   assert.equal(stageName({
     title: 'Limak Limra Hotel & Resort Çekilişi',
-    prize: 'Limak Limra Hotel & Resort · 2 Gece 3 Gün',
+    prize: 'Limak Limra Hotel & Resort · 3 Gece',
     count: 1
-  }), 'Limak Limra Hotel & Resort · 2 Gece 3 Gün');
+  }), 'Limak Limra Hotel & Resort · 3 Gece');
 });

@@ -6,10 +6,10 @@ const { DEFAULT_PRIZES } = require('./raffle-browser');
 test('varsayılan hediyeler oteller, yarım altın, Boyner ve iPhone 17 Pro', () => {
   const prizes = DEFAULT_PRIZES.map(prize => prize.prize);
   assert.deepEqual(prizes.filter(prize => /hotel|resort|spa/i.test(prize)), [
-    'Limak Limra Hotel & Resort · 2 Gece 3 Gün',
-    'Limak Arcadia Sport Resort · 2 Gece 3 Gün',
-    'Limak Atlantis Deluxe Hotel & Resort · 2 Gece 3 Gün',
-    'Limak Lara Deluxe Hotel & Resort · 2 Gece 3 Gün',
+    'Limak Limra Hotel & Resort · 3 Gece',
+    'Limak Arcadia Sport Resort · 3 Gece',
+    'Limak Atlantis Deluxe Hotel & Resort · 3 Gece',
+    'Limak Lara Deluxe Hotel & Resort · 3 Gece',
     "Limak Eurasia Luxury Hotel 5'li Spa Paketi"
   ]);
   assert.equal(prizes.some(prize => /skopje|cyprus|kıbrıs/i.test(prize)), false);
@@ -24,4 +24,7 @@ test('varsayılan hediyeler oteller, yarım altın, Boyner ve iPhone 17 Pro', ()
   const source = require('fs').readFileSync('raffle-browser.js', 'utf8');
   assert.match(source, /iphone\\s\*17\\s\*pro\/\.test\(name\)\) return \{ kind: 'film', src: 'odul-gorselleri\/01-iphone-17-pro\.mp4\?v=4'/);
   assert.match(source, /boyner[\s\S]{0,40}12-boyner\.jpg/);
+  assert.match(source, /return '3 GECE'/);
+  assert.equal(source.includes('2 Gece 3 Gün'), false);
+  assert.equal(source.includes('2 GECE 3 GÜN'), false);
 });
