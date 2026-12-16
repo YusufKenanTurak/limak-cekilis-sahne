@@ -68,12 +68,11 @@ const DEFAULT_PRIZES = [
   ['iPhone 17 Pro Çekilişi', 'iPhone 17 Pro', 1]
 ].map(([title, prize, count]) => ({ title, prize, count, slots: null }));
 const CLAP_COUNT = 4;
-function nextClap(previous, roll) {
+function nextClap(roll) {
   const value = Number(roll);
   const scaled = Number.isFinite(value) ? value : 0;
-  const index = Math.min(CLAP_COUNT - 1, Math.max(0, Math.floor(scaled * CLAP_COUNT)));
-  if (index !== previous) return index;
-  return (index + 1) % CLAP_COUNT;
+  const unit = scaled - Math.floor(scaled);
+  return Math.min(CLAP_COUNT - 1, Math.max(0, Math.floor(unit * CLAP_COUNT)));
 }
 const PREVIOUS_PRIZES = ['iPhone Duo Çekilişi', 'iPad Air Çekilişi', 'AirPods Pro Çekilişi', 'Kahve Makinesi Çekilişi', 'MacBook Air Çekilişi', 'Oyuncu Kulaklığı Çekilişi', 'Masaj Keyfi Çekilişi', 'Limak Ambassadore Otel Tatili Çekilişi', 'PlayStation 5 Çekilişi', 'Alışveriş Çeki Çekilişi'];
 
@@ -130,7 +129,7 @@ function boot() {
   let targetSpeed = 0;
   let landing = null;
   let introFor = -1;
-  let lastClap = -1;
+  let clapAudio = null;
   let sel = -1;
   let spinning = false;
   let stopReady = false;
@@ -553,6 +552,30 @@ function boot() {
       sounds[name] = clip;
     } catch { /* Ses çalmazsa kutlama yazısı durur. */ }
   }
+  function prepareClaps() {
+    if (clapAudio) return clapAudio;
+    clapAudio = Array.from({ length: CLAP_COUNT }, (_, index) => {
+      const clip = new Audio('ses/alkis-' + (index + 1) + '.mp3?v=2');
+      clip.preload = 'auto';
+      clip.volume = 0.9;
+      clip.load();
+      return clip;
+    });
+    return clapAudio;
+  }
+  function playClap(roll) {
+    const clip = prepareClaps()[nextClap(roll)];
+    const start = () => {
+      try { clip.currentTime = 0; } catch { /* Süre henüz yok. */ }
+      clip.play().catch(() => {});
+    };
+    clip.pause();
+    if (clip.readyState >= 2) start();
+    else {
+      clip.addEventListener('canplay', start, { once: true });
+      clip.load();
+    }
+  }
   function closeIntro() {
     const panel = $('pr');
     const video = panel.querySelector('video');
@@ -729,7 +752,7 @@ function boot() {
     setTimeout(() => { if (!box.hidden) { video.play().catch(() => {}); video.classList.add('on'); } }, 300);
     setTimeout(() => { if (!box.hidden) { glowL.classList.add('go1'); sound('patlama'); burst(); } }, 1000);
     setTimeout(() => { if (!box.hidden) glowR.classList.add('go1'); }, 1350);
-    setTimeout(() => { if (!box.hidden) { sound('tezahurat'); lastClap = nextClap(lastClap, Math.random()); sound('alkis-' + (lastClap + 1)); } }, 1200);
+    setTimeout(() => { if (!box.hidden) { sound('tezahurat'); playClap(Math.random()); } }, 1200);
     setTimeout(() => { if (!box.hidden) sound('havaifisek'); }, 1500);
     const upcoming = nextUndrawn();
     if (upcoming >= 0) setTimeout(() => warmPrize(upcoming), 800);
@@ -1286,6 +1309,7 @@ function boot() {
       if (session && (before !== (state.opened || []).join(',') || beforeCur !== state.cur)) showPrize();
     }).catch(() => {});
   }, 2000);
+  prepareClaps();
   forgetBrowser();
   api('/api/oturum').then(state => {
     applyState(state);

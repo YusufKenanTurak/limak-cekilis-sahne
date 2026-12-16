@@ -31,11 +31,16 @@ test('altın görselinde paralar yukarıdan düşüyor sayılır', () => {
   assert.equal(page.includes('sway'), false);
 });
 
-test('tebrik alkışı dört kayıttan birini seçer ve aynısını arka arkaya çalmaz', () => {
-  assert.equal(nextClap(-1, 0), 0);
-  assert.equal(nextClap(-1, 0.99), 3);
-  assert.equal(nextClap(0, 0), 1);
-  assert.equal(nextClap(3, 0.8), 0);
+test('tebrik alkışı her çekiliş sonunda dört kayıttan birini seçer', () => {
+  assert.equal(nextClap(0), 0);
+  assert.equal(nextClap(0.24), 0);
+  assert.equal(nextClap(0.25), 1);
+  assert.equal(nextClap(0.5), 2);
+  assert.equal(nextClap(0.99), 3);
+  assert.deepEqual([0, 0.2, 0.45, 0.7, 0.95].map(nextClap), [0, 0, 1, 2, 3]);
+  const source = fs.readFileSync('raffle-browser.js', 'utf8');
+  assert.match(source, /function prepareClaps\(\)/);
+  assert.match(source, /playClap\(Math\.random\(\)\)/);
   assert.equal(fs.existsSync('web/ses/alkis-1.mp3'), true);
   assert.equal(fs.existsSync('web/ses/alkis-2.mp3'), true);
   assert.equal(fs.existsSync('web/ses/alkis-3.mp3'), true);
