@@ -445,7 +445,7 @@ function boot() {
     });
   }
   const HOTELS = [[/eurasia/, 'limak-eurasia-luxury-spa'], [/thermal|termal/, 'limak-thermal-boutique-hotel'], [/skopje|üsküp/, 'limak-skopje-luxury'], [/cyprus|kıbrıs/, 'limak-cyprus'], [/limra/, 'limak-limra'], [/arcadia/, 'limak-arcadia'], [/atlantis/, 'limak-atlantis-deluxe-hotel-resort'], [/\blara\b/, 'limak-lara']];
-  const STILLS = [[/iphone\s*17\s*pro/, '01-iphone-17-pro.svg'], [/ipad|tablet/, '02-ipad.svg'], [/airpods/, '03-airpods.png'], [/kahve|philips/, '04-kahve.png'], [/macbook|laptop|bilgisayar/, '05-macbook.png'], [/kulakl/, '06-kulaklik.png'], [/masaj|spa/, '07-spa.jpg'], [/otel|konaklama|ambassador/, '08-otel.jpg'], [/playstation|ps5/, '09-ps5.png'], [/boyner/, '12-boyner.svg'], [/çek|cek|alışveriş/, '10-cek.svg'], [/altın|altin/, '11-yarim-altin.png']];
+  const STILLS = [[/iphone\s*17\s*pro/, '01-iphone-17-pro.svg'], [/ipad|tablet/, '02-ipad.svg'], [/airpods/, '03-airpods.png'], [/kahve|philips/, '04-kahve.png'], [/macbook|laptop|bilgisayar/, '05-macbook.png'], [/kulakl/, '06-kulaklik.png'], [/masaj|spa/, '07-spa.jpg'], [/otel|konaklama|ambassador/, '08-otel.jpg'], [/playstation|ps5/, '09-ps5.png'], [/boyner/, '12-boyner.jpg'], [/çek|cek|alışveriş/, '10-cek.svg'], [/altın|altin/, '11-yarim-altin.png']];
   function stillPath(name) {
     const hotel = HOTELS.find(([pattern]) => pattern.test(name));
     if (hotel) return 'odul-gorselleri/oteller/' + hotel[1] + '.jpg';
@@ -458,6 +458,7 @@ function boot() {
     if (/\.jpe?g$/i.test(src)) {
       const hotel = HOTELS.find(([pattern]) => pattern.test(name));
       if (hotel) return { kind: 'photo', src: src, logo: 'odul-gorselleri/oteller/' + hotel[1] + '-logo.png' };
+      if (/boyner/.test(name)) return { kind: 'image', src: src };
       return { kind: 'photo', src: src };
     }
     return { kind: 'image', src: src };
@@ -468,7 +469,7 @@ function boot() {
     if (/airpods/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/03-airpods.mp4', ar: '1800/1050', bg: '#ececee', fade: true };
     if (/kahve|philips/.test(name)) return { kind: 'film', src: 'odul-gorselleri/04-kahve.mp4', ar: '16/9', end: 19.9 };
     if (/dyson/.test(name)) return { kind: 'film', src: 'odul-gorselleri/05-dyson.mp4', ar: '1098/618' };
-    if (/iphone\s*17\s*pro/.test(name)) return stillMedia(name);
+    if (/iphone\s*17\s*pro/.test(name)) return { kind: 'film', src: 'odul-gorselleri/01-iphone-17-pro.mp4', ar: '16/9' };
     if (/iphone\s*duo|katlan/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/01-iphone-duo.mp4', ar: '966/640', bg: '#fff' };
     if (/iphone/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/01-iphone-17-1080.mp4', ar: '1/1', bg: '#fff' };
     return stillMedia(name);

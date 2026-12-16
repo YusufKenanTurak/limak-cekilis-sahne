@@ -132,7 +132,7 @@
   @keyframes coinFall { from { transform:translate3d(0,-14vh,0) rotate(0deg); } to { transform:translate3d(var(--dx),116vh,0) rotate(var(--spin)); } }
   .pr .top .k { font-size:1.6vw; letter-spacing:.42em; color:#f2c14e; font-weight:700; }
   .pr .top .p { font-size:3.4vw; font-weight:800; margin-top:.8vh; line-height:1.15; }
-  .pr .stagep { position:relative; width:68vmin; height:44vmin; margin-top:8vh; }
+  .pr .stagep { position:relative; width:82vmin; height:54vmin; margin-top:4vh; }
   .pr .spin { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; animation:photoIn 1s cubic-bezier(.2,.9,.3,1) both; }
   @keyframes photoIn { from { opacity:0; transform:translate3d(0,3vh,0) scale(.92); } }
   .pr .obj { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
@@ -142,7 +142,7 @@
   @keyframes glint { 0% { transform:translate3d(-140%,0,0) skewX(-20deg); } 40%,100% { transform:translate3d(440%,0,0) skewX(-20deg); } }
   .pr .floor { position:absolute; left:50%; bottom:-4vmin; width:44vmin; height:6vmin; margin-left:-22vmin; border-radius:50%; background:radial-gradient(ellipse, rgba(0,0,0,.55), transparent 70%); }
   @keyframes sway { 0%,100% { transform:translate3d(0,0,0) rotateY(0deg); } 25% { transform:translate3d(0,-1.5vh,0) rotateY(28deg); } 50% { transform:translate3d(0,0,0) rotateY(0deg); } 75% { transform:translate3d(0,-1.5vh,0) rotateY(-28deg); } }
-  .pr.photoMode .stagep { width:68vmin; height:44vmin; margin-top:0; }
+  .pr.photoMode .stagep { width:80vmin; height:52vmin; margin-top:-2vh; }
   .pr.photoMode .spin { animation:photoIn 1s cubic-bezier(.2,.9,.3,1) both, sway 7s 1.4s ease-in-out infinite; }
   .pr.photoMode .floor { display:none; }
   .pr.photoMode .obj img { width:100%; height:100%; object-fit:cover; border-radius:2.4vmin; border:.6vmin solid #f2c14e; box-shadow:0 30px 60px rgba(0,0,0,.6), 0 0 60px rgba(242,193,78,.35); filter:none; }
@@ -333,6 +333,6 @@
   </div>
 </div>
 <div class="toast" id="toast" hidden><span id="toastText"></span><button class="b" id="toastBtn" type="button">Geri al</button></div>
-<script src="raffle.bundle.js?v=11"></script>
+<script src="raffle.bundle.js?v=12"></script>
 </body>
 </html>
