@@ -94,6 +94,11 @@ function musicLevel(phase) {
   if (phase === 'spin') return SPIN_LEVEL;
   return OPENING_LEVEL;
 }
+function duckedLevel(volume) {
+  const current = Number(volume);
+  if (!Number.isFinite(current) || current <= 0) return 0;
+  return current * 0.5;
+}
 const PREVIOUS_PRIZES = ['iPhone Duo Çekilişi', 'iPad Air Çekilişi', 'AirPods Pro Çekilişi', 'Kahve Makinesi Çekilişi', 'MacBook Air Çekilişi', 'Oyuncu Kulaklığı Çekilişi', 'Masaj Keyfi Çekilişi', 'Limak Ambassadore Otel Tatili Çekilişi', 'PlayStation 5 Çekilişi', 'Alışveriş Çeki Çekilişi'];
 
 async function verifiedBeacon(round) {
@@ -599,17 +604,13 @@ function boot() {
     return clapAudio;
   }
   function playClap(roll) {
-    const clip = prepareClaps()[nextClap(roll)];
-    const start = () => {
-      try { clip.currentTime = 0; } catch { /* Süre henüz yok. */ }
-      clip.play().catch(() => {});
-    };
-    clip.pause();
-    if (clip.readyState >= 2) start();
-    else {
-      clip.addEventListener('canplay', start, { once: true });
-      clip.load();
-    }
+    const clips = prepareClaps();
+    const chosen = nextClap(roll);
+    const clip = clips[chosen];
+    clips.forEach((item, index) => { if (index !== chosen) item.pause(); });
+    try { clip.currentTime = 0; } catch { /* Süre henüz yok. */ }
+    const pending = clip.play();
+    if (pending && pending.catch) pending.catch(() => {});
   }
   function openingClip() {
     if (openingAudio) return openingAudio;
@@ -662,6 +663,12 @@ function boot() {
   }
   function holdDrawMusic() {
     glideVolume(drawClip(), musicLevel('hold'), 500);
+  }
+  function duckDrawMusic() {
+    const clip = drawClip();
+    levelToken += 1;
+    if (clip.paused) return;
+    clip.volume = duckedLevel(clip.volume);
   }
   function bindOpening(video) {
     if (video.dataset.bed === '1') return;
@@ -851,11 +858,25 @@ function boot() {
     box.append(back, mirror, shade, video, glowL, glowR, giftL, giftR, text, next);
     box.hidden = false;
     updateButton();
+    let applauded = false;
+    const applaud = () => {
+      if (applauded || box.hidden) return;
+      applauded = true;
+      sound('havaifisek');
+      playClap(Math.random());
+      duckDrawMusic();
+    };
+    const watchBurst = () => {
+      if (applauded || box.hidden || !video.isConnected) return;
+      if (video.currentTime >= 1.45) { applaud(); return; }
+      requestAnimationFrame(watchBurst);
+    };
+    video.addEventListener('playing', () => requestAnimationFrame(watchBurst), { once: true });
     setTimeout(() => { if (!box.hidden) { video.play().catch(() => {}); video.classList.add('on'); } }, 300);
     setTimeout(() => { if (!box.hidden) { glowL.classList.add('go1'); sound('patlama'); burst(); } }, 1000);
     setTimeout(() => { if (!box.hidden) glowR.classList.add('go1'); }, 1350);
-    setTimeout(() => { if (!box.hidden) { sound('tezahurat'); playClap(Math.random()); } }, 1200);
-    setTimeout(() => { if (!box.hidden) sound('havaifisek'); }, 1500);
+    setTimeout(() => { if (!box.hidden) sound('tezahurat'); }, 1200);
+    setTimeout(applaud, 2200);
     const upcoming = nextUndrawn();
     if (upcoming >= 0) setTimeout(() => warmPrize(upcoming), 800);
   }
@@ -1451,4 +1472,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, CLAP_LEVEL, DEFAULT_PRIZES };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, CLAP_LEVEL, DEFAULT_PRIZES };

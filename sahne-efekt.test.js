@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const { isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, CLAP_LEVEL } = require('./raffle-browser');
+const { isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, CLAP_LEVEL } = require('./raffle-browser');
 
 test('makara her isimde tıkırdar, boşta susar', () => {
   assert.equal(tickCount(1.2, 1.8, true), 0);
@@ -38,9 +38,21 @@ test('tebrik alkışı her çekiliş sonunda dört kayıttan birini seçer', () 
   assert.equal(nextClap(0.5), 2);
   assert.equal(nextClap(0.99), 3);
   assert.deepEqual([0, 0.2, 0.45, 0.7, 0.95].map(nextClap), [0, 0, 1, 2, 3]);
+  assert.equal(nextClap(Number.NaN), 0);
+  assert.equal(nextClap(-0.2), 3);
+  const heard = new Set();
+  for (let i = 0; i < 400; i++) heard.add(nextClap(Math.random()));
+  assert.deepEqual([...heard].sort((a, b) => a - b), [0, 1, 2, 3]);
+  assert.equal(duckedLevel(0.5), 0.25);
+  assert.equal(duckedLevel(0.25), 0.125);
+  assert.equal(duckedLevel(0), 0);
+  assert.equal(duckedLevel(Number.NaN), 0);
   const source = fs.readFileSync('raffle-browser.js', 'utf8');
   assert.match(source, /function prepareClaps\(\)/);
+  assert.match(source, /function duckDrawMusic\(\)/);
   assert.match(source, /playClap\(Math\.random\(\)\)/);
+  assert.match(source, /video\.currentTime >= 1\.45/);
+  assert.equal(source.includes("sound('tezahurat'); playClap"), false);
   assert.equal(fs.existsSync('web/ses/alkis-1.mp3'), true);
   assert.equal(fs.existsSync('web/ses/alkis-2.mp3'), true);
   assert.equal(fs.existsSync('web/ses/alkis-3.mp3'), true);
