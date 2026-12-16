@@ -76,7 +76,7 @@ function nextClap(roll) {
 }
 const OPENING_LEVEL = 0.5;
 const SPIN_LEVEL = 0.5;
-const HOLD_LEVEL = 0.25;
+const HOLD_LEVEL = 0.2;
 const CLAP_LEVEL = 1;
 const CLAP_BED_LEVEL = 0.1;
 const SYNC_GAP = 0.12;
@@ -91,6 +91,7 @@ function openingSeek(videoTime, audioTime, duration) {
   return null;
 }
 function musicLevel(phase) {
+  if (phase === 'quiet') return CLAP_BED_LEVEL;
   if (phase === 'hold') return HOLD_LEVEL;
   if (phase === 'spin') return SPIN_LEVEL;
   return OPENING_LEVEL;
@@ -99,6 +100,14 @@ function duckedLevel(volume) {
   const current = Number(volume);
   if (!Number.isFinite(current) || current <= 0) return 0;
   return CLAP_BED_LEVEL;
+}
+function bedDuringRush(elapsed, speed, boost, drawSpeed) {
+  const time = Number(elapsed);
+  const pace = Number(speed);
+  const burst = Number(boost);
+  const draw = Number(drawSpeed);
+  if (!Number.isFinite(time) || !Number.isFinite(pace) || !Number.isFinite(burst) || !Number.isFinite(draw)) return false;
+  return time >= 0 && (time < burst || pace > draw);
 }
 const PREVIOUS_PRIZES = ['iPhone Duo Çekilişi', 'iPad Air Çekilişi', 'AirPods Pro Çekilişi', 'Kahve Makinesi Çekilişi', 'MacBook Air Çekilişi', 'Oyuncu Kulaklığı Çekilişi', 'Masaj Keyfi Çekilişi', 'Limak Ambassadore Otel Tatili Çekilişi', 'PlayStation 5 Çekilişi', 'Alışveriş Çeki Çekilişi'];
 
@@ -159,6 +168,7 @@ function boot() {
   let openingAudio = null;
   let drawAudio = null;
   let levelToken = 0;
+  let drawBed = 'spin';
   let sel = -1;
   let spinning = false;
   let stopReady = false;
@@ -643,20 +653,23 @@ function boot() {
     levelToken += 1;
     if (drawAudio) drawAudio.pause();
   }
-  function glideVolume(clip, target, ms) {
-    const token = ++levelToken;
-    const from = clip.volume;
-    const began = performance.now();
-    const step = now => {
+  function pinDrawMusic(level) {
+    const music = drawClip();
+    const target = level;
+    levelToken += 1;
+    const token = levelToken;
+    const until = performance.now() + 220;
+    const apply = now => {
       if (token !== levelToken) return;
-      const done = ms <= 0 ? 1 : Math.min(1, (now - began) / ms);
-      clip.volume = from + (target - from) * done;
-      if (done < 1) requestAnimationFrame(step);
+      music.volume = target;
+      if (now < until) requestAnimationFrame(apply);
     };
-    requestAnimationFrame(step);
+    music.volume = target;
+    requestAnimationFrame(apply);
   }
   function startDrawMusic() {
     const clip = drawClip();
+    drawBed = 'spin';
     levelToken += 1;
     clip.loop = true;
     clip.volume = musicLevel('spin');
@@ -664,23 +677,18 @@ function boot() {
     clip.play().catch(() => {});
   }
   function holdDrawMusic() {
-    glideVolume(drawClip(), musicLevel('hold'), 500);
+    if (drawBed === 'quiet') return;
+    drawBed = 'hold';
+    pinDrawMusic(musicLevel('hold'));
+  }
+  function quietDrawMusic() {
+    if (drawBed === 'quiet') return;
+    drawBed = 'quiet';
+    pinDrawMusic(musicLevel('quiet'));
   }
   function duckDrawMusic(clap) {
-    const music = drawClip();
-    const target = duckedLevel(music.volume);
-    levelToken += 1;
-    const token = levelToken;
-    const length = clap ? Number(clap.duration) : 0;
-    const wait = Number.isFinite(length) && length > 0.3 ? Math.ceil(length * 1000) + 150 : 5400;
-    const until = performance.now() + wait;
-    const hold = now => {
-      if (token !== levelToken) return;
-      music.volume = target;
-      if (now < until) requestAnimationFrame(hold);
-    };
-    music.volume = target;
-    requestAnimationFrame(hold);
+    if (!clap) return;
+    quietDrawMusic();
   }
   function bindOpening(video) {
     if (video.dataset.bed === '1') return;
@@ -1414,9 +1422,11 @@ function boot() {
     last = now;
     const before = pos;
     if (landing) {
-      const motion = makara.landingMotion((now - landing.start) / 1000, landing, reelTiming);
+      const elapsed = (now - landing.start) / 1000;
+      const motion = makara.landingMotion(elapsed, landing, reelTiming);
       speed = motion.speed;
       pos = motion.pos;
+      if (bedDuringRush(elapsed, speed, reelTiming.boost, reelTiming.draw)) quietDrawMusic();
       if (motion.settled) { pos = landing.to; const done = landing.resolve; landing = null; speed = 0; targetSpeed = 0; done(); }
     } else if (!$('wrap').hidden) { speed += (targetSpeed - speed) * Math.min(1, dt * (targetSpeed > speed ? 6 : 2.5)); pos += speed * dt; }
     const hearing = (spinning || landing) && speed > 0.4 && $('sum').hidden && $('pr').hidden && $('cel').hidden;
@@ -1483,4 +1493,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };

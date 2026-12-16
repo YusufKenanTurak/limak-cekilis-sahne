@@ -189,7 +189,7 @@
   .lgo { display:none; position:absolute; top:2.4vh; left:2.2vw; z-index:17; height:5.2vw; max-height:10vh; pointer-events:none; }
   .lgo img { height:100%; width:auto; display:block; }
   .cel:not([hidden]) ~ .lgo { display:block; }
-  .perde { position:fixed; inset:0; z-index:90; background:#1a0204 url(marka/perde-kapali-1080.jpg?v=8) center/cover; cursor:pointer; }
+  .perde { position:fixed; inset:0; z-index:90; background:#1a0204 url(marka/perde-kapali-1080.jpg?v=9) center/cover; cursor:pointer; }
   .perde video { width:100%; height:100%; object-fit:contain; display:block; background:#02060f; }
   .perde.out { opacity:0; pointer-events:none; transition:opacity .8s ease; }
   .perde.playing { background:#02060f; }
@@ -248,7 +248,7 @@
   </div>
   <div class="cel" id="cel" hidden></div>
   <div class="lo" id="lo" hidden><video muted playsinline preload="none" src="marka/limak-one-gecis.mp4"></video></div>
-  <div class="perde" id="perde" hidden><video muted playsinline preload="none" poster="marka/perde-kapali-1080.jpg?v=8" src="marka/perde-acilis-1080.mp4?v=8"></video></div>
+  <div class="perde" id="perde" hidden><video muted playsinline preload="none" poster="marka/perde-kapali-1080.jpg?v=9" src="marka/perde-acilis-1080.mp4?v=9"></video></div>
   <div class="lgo" aria-hidden="true"><img src="marka/limak-one-slogan-beyaz.png" alt=""></div>
   <canvas id="fx"></canvas>
 </div>
@@ -333,6 +333,6 @@
   </div>
 </div>
 <div class="toast" id="toast" hidden><span id="toastText"></span><button class="b" id="toastBtn" type="button">Geri al</button></div>
-<script src="raffle.bundle.js?v=23"></script>
+<script src="raffle.bundle.js?v=24"></script>
 </body>
 </html>
