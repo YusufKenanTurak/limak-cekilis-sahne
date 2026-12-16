@@ -609,6 +609,7 @@ function boot() {
     const clip = clips[chosen];
     clips.forEach((item, index) => { if (index !== chosen) item.pause(); });
     try { clip.currentTime = 0; } catch { /* Süre henüz yok. */ }
+    duckDrawMusic(clip);
     const pending = clip.play();
     if (pending && pending.catch) pending.catch(() => {});
   }
@@ -664,11 +665,32 @@ function boot() {
   function holdDrawMusic() {
     glideVolume(drawClip(), musicLevel('hold'), 500);
   }
-  function duckDrawMusic() {
-    const clip = drawClip();
+  function duckDrawMusic(clap) {
+    const music = drawClip();
+    const from = Number(music.volume);
+    const base = Number.isFinite(from) && from > 0 ? from : 0;
+    const target = duckedLevel(base);
     levelToken += 1;
-    if (clip.paused) return;
-    clip.volume = duckedLevel(clip.volume);
+    const token = levelToken;
+    const length = clap ? Number(clap.duration) : 0;
+    const wait = Number.isFinite(length) && length > 0.3 ? Math.ceil(length * 1000) + 150 : 5400;
+    const until = performance.now() + wait;
+    let restored = false;
+    const hold = now => {
+      if (restored || token !== levelToken) return;
+      music.volume = target;
+      if (now < until) requestAnimationFrame(hold);
+    };
+    music.volume = target;
+    requestAnimationFrame(hold);
+    const restore = () => {
+      if (restored || token !== levelToken) return;
+      restored = true;
+      levelToken += 1;
+      music.volume = base;
+    };
+    if (clap) clap.addEventListener('ended', restore, { once: true });
+    setTimeout(restore, wait);
   }
   function bindOpening(video) {
     if (video.dataset.bed === '1') return;
@@ -864,7 +886,6 @@ function boot() {
       applauded = true;
       sound('havaifisek');
       playClap(Math.random());
-      duckDrawMusic();
     };
     const watchBurst = () => {
       if (applauded || box.hidden || !video.isConnected) return;

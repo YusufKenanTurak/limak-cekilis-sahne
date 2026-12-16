@@ -49,7 +49,9 @@ test('tebrik alkışı her çekiliş sonunda dört kayıttan birini seçer', () 
   assert.equal(duckedLevel(Number.NaN), 0);
   const source = fs.readFileSync('raffle-browser.js', 'utf8');
   assert.match(source, /function prepareClaps\(\)/);
-  assert.match(source, /function duckDrawMusic\(\)/);
+  assert.match(source, /function duckDrawMusic\(clap\)/);
+  assert.match(source, /duckDrawMusic\(clip\)/);
+  assert.match(source, /music\.volume = target/);
   assert.match(source, /playClap\(Math\.random\(\)\)/);
   assert.match(source, /video\.currentTime >= 1\.45/);
   assert.equal(source.includes("sound('tezahurat'); playClap"), false);
