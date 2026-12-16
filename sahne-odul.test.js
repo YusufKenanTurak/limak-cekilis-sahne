@@ -9,9 +9,10 @@ test('varsayılan hediyeler dört Antalya oteli, yarım altın, Boyner ve iPhone
     'Limak Limra Hotel & Resort · 2 Gece 3 Gün',
     'Limak Arcadia Sport Resort · 2 Gece 3 Gün',
     'Limak Atlantis Deluxe Hotel & Resort · 2 Gece 3 Gün',
-    'Limak Lara Deluxe Hotel & Resort · 2 Gece 3 Gün'
+    'Limak Lara Deluxe Hotel & Resort · 2 Gece 3 Gün',
+    "Limak Eurasia Luxury Hotel 5'li Spa Paketi"
   ]);
-  assert.equal(prizes.some(prize => /skopje|cyprus|eurasia|kıbrıs|spa/i.test(prize)), false);
+  assert.equal(prizes.some(prize => /skopje|cyprus|kıbrıs/i.test(prize)), false);
   assert.equal(prizes.includes('Yarım Altın'), true);
   assert.equal(prizes.includes('Dyson V16 Piston Animal Submarine'), true);
   assert.equal(prizes.includes('iPad Air'), true);

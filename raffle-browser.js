@@ -62,6 +62,7 @@ const DEFAULT_PRIZES = [
   ['Limak Arcadia Sport Resort Çekilişi', 'Limak Arcadia Sport Resort · 2 Gece 3 Gün'],
   ['Limak Atlantis Deluxe Hotel Çekilişi', 'Limak Atlantis Deluxe Hotel & Resort · 2 Gece 3 Gün'],
   ['Limak Lara Deluxe Hotel Çekilişi', 'Limak Lara Deluxe Hotel & Resort · 2 Gece 3 Gün'],
+  ['Limak Eurasia Luxury Hotel Spa Çekilişi', "Limak Eurasia Luxury Hotel 5'li Spa Paketi"],
   ['Yarım Altın Çekilişi', 'Yarım Altın'],
   ['Dyson Çekilişi', 'Dyson V16 Piston Animal Submarine'],
   ['iPad Air Çekilişi', 'iPad Air'],
@@ -445,7 +446,7 @@ function boot() {
       el.classList.toggle('mid', off === 0 && frac < .01);
     });
   }
-  const HOTELS = [[/eurasia/, 'limak-eurasia-luxury'], [/thermal|termal/, 'limak-thermal-boutique-hotel'], [/skopje|üsküp/, 'limak-skopje-luxury'], [/cyprus|kıbrıs/, 'limak-cyprus'], [/limra/, 'limak-limra'], [/arcadia/, 'limak-arcadia'], [/atlantis/, 'limak-atlantis-deluxe-hotel-resort'], [/\blara\b/, 'limak-lara']];
+  const HOTELS = [[/eurasia/, 'limak-eurasia-luxury-spa'], [/thermal|termal/, 'limak-thermal-boutique-hotel'], [/skopje|üsküp/, 'limak-skopje-luxury'], [/cyprus|kıbrıs/, 'limak-cyprus'], [/limra/, 'limak-limra'], [/arcadia/, 'limak-arcadia'], [/atlantis/, 'limak-atlantis-deluxe-hotel-resort'], [/\blara\b/, 'limak-lara']];
   const STILLS = [[/iphone\s*17\s*pro/, '01-iphone-17-pro.svg'], [/ipad|tablet/, '02-ipad.svg'], [/airpods/, '03-airpods.png'], [/kahve|philips/, '04-kahve.png'], [/macbook|laptop|bilgisayar/, '05-macbook.png'], [/kulakl/, '06-kulaklik.png'], [/masaj|spa/, '07-spa.jpg'], [/otel|konaklama|ambassador/, '08-otel.jpg'], [/playstation|ps5/, '09-ps5.png'], [/boyner/, '12-boyner.svg'], [/çek|cek|alışveriş/, '10-cek.svg'], [/altın|altin/, '11-yarim-altin.png']];
   function stillPath(name) {
     const hotel = HOTELS.find(([pattern]) => pattern.test(name));
