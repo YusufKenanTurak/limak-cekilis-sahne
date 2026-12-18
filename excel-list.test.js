@@ -4,10 +4,10 @@ const assert = require('node:assert/strict');
 const excel = require('./excel-list');
 
 const rows = [
-  ['İsim', 'Soyisim', 'Şirket'],
-  ['Ece', 'Yılmaz', 'Limak'],
-  ['Mert', 'Kaya', 'Nova'],
-  ['', '', '']
+  ['İsim', 'Soyisim'],
+  ['Ece', 'Yılmaz'],
+  ['Mert', 'Kaya'],
+  ['', '']
 ];
 
 test('Yazılan Excel aynı kişileri geri okur', async () => {
@@ -20,37 +20,41 @@ test('Yazılan Excel aynı kişileri geri okur', async () => {
 });
 
 test('CSV noktalı virgül, virgül ve tırnak okur', () => {
-  const people = excel.peopleFromRows(excel.readCsv('İsim;Soyisim;Şirket\nAyşe;Yılmaz;"Örnek ""A.Ş."""\n'));
-  assert.equal(people[0].company, 'Örnek "A.Ş."');
+  const people = excel.peopleFromRows(excel.readCsv('İsim;Soyisim\nAyşe;"Örnek ""A.Ş."""\n'));
+  assert.equal(people[0].lastName, 'Örnek "A.Ş."');
   const comma = excel.peopleFromRows(excel.readCsv('Ad,Soyad,Sirket\nCan,Aksoy,Nova\n'));
   assert.equal(comma[0].name, 'Can Aksoy');
+  assert.equal(comma[0].company, undefined);
 });
 
 test('Başlık, eksik hücre ve boş dosya reddedilir', () => {
-  assert.throws(() => excel.peopleFromRows([['Ad', 'Soyad'], ['Can', 'Aksoy']]), /başlık/);
-  assert.throws(() => excel.peopleFromRows([['İsim', 'Soyisim', 'Şirket'], ['Can', '', 'Nova']]), /2\. satır/);
-  assert.equal(excel.peopleFromRows([['İsim', 'Soyisim', 'Şirket']]).length, 0);
+  assert.throws(() => excel.peopleFromRows([['İsim'], ['Can']]), /başlık/);
+  assert.throws(() => excel.peopleFromRows([['İsim', 'Soyisim'], ['Can', '']]), /2\. satır/);
+  assert.equal(excel.peopleFromRows([['İsim', 'Soyisim']]).length, 0);
+  const leftover = excel.peopleFromRows([['İsim', 'Soyisim', 'Şirket'], ['Can', 'Aksoy', 'Nova']]);
+  assert.equal(leftover[0].name, 'Can Aksoy');
+  assert.equal(leftover[0].company, undefined);
 });
 
 test('Eski xls reddedilir, csv dosyası okunur', async () => {
   await assert.rejects(() => excel.readRosterFile('eski.xls', new Uint8Array()), /xls/);
-  const people = await excel.readRosterFile('kisi.csv', new TextEncoder().encode('İsim,Soyisim,Şirket\nEce,Yılmaz,Limak\n'));
-  assert.equal(people[0].company, 'Limak');
-  await assert.rejects(() => excel.readRosterFile('bos.csv', new TextEncoder().encode('İsim,Soyisim,Şirket\n')), /bulunamadı/);
+  const people = await excel.readRosterFile('kisi.csv', new TextEncoder().encode('İsim,Soyisim\nEce,Yılmaz\n'));
+  assert.equal(people[0].name, 'Ece Yılmaz');
+  await assert.rejects(() => excel.readRosterFile('bos.csv', new TextEncoder().encode('İsim,Soyisim\n')), /bulunamadı/);
 });
 
 test('Paylaşılan dizeli ve sıkıştırılmış Excel okunur', async () => {
   const shared = excel.zipStore([
-    ['xl/sharedStrings.xml', '<sst><si><t>İsim</t></si><si><t>Soyisim</t></si><si><t>Şirket</t></si><si><t>Ece</t></si><si><r><t>Yıl</t><t>maz</t></r></si><si><t>Limak</t></si></sst>'],
+    ['xl/sharedStrings.xml', '<sst><si><t>İsim</t></si><si><t>Soyisim</t></si><si><t>Ece</t></si><si><r><t>Yıl</t><t>maz</t></r></si></sst>'],
     ['xl/workbook.xml', '<workbook><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>'],
     ['xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/></Relationships>'],
-    ['xl/worksheets/sheet1.xml', '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row><row r="2"><c r="A2" t="s"><v>3</v></c><c r="B2" t="s"><v>4</v></c><c r="C2" t="s"><v>5</v></c></row></sheetData></worksheet>']
+    ['xl/worksheets/sheet1.xml', '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2" t="s"><v>3</v></c></row></sheetData></worksheet>']
   ]);
   const people = excel.peopleFromRows(await excel.readXlsx(shared));
   assert.equal(people[0].name, 'Ece Yılmaz');
   const compressed = await deflateZip(shared);
   const again = excel.peopleFromRows(await excel.readXlsx(compressed));
-  assert.equal(again[0].company, 'Limak');
+  assert.equal(again[0].name, 'Ece Yılmaz');
 });
 
 test('Sıkıştırılmış sayfa kilidi okunur, boş kitap etiketi kilit sayılmaz', async () => {
@@ -78,13 +82,12 @@ test('Sıkıştırılmış sayfa kilidi okunur, boş kitap etiketi kilit sayılm
 
 test('Windows-1254 csv Türkçe harfi korur', () => {
   const bytes = Uint8Array.from([
-    0xdd, 0x73, 0x69, 0x6d, 0x3b, 0x53, 0x6f, 0x79, 0x69, 0x73, 0x69, 0x6d, 0x3b, 0xde, 0x69, 0x72, 0x6b, 0x65, 0x74, 0x0a,
-    0x45, 0x63, 0x65, 0x3b, 0x59, 0xfd, 0x6c, 0x6d, 0x61, 0x7a, 0x3b, 0x4c, 0x69, 0x6d, 0x61, 0x6b
+    0xdd, 0x73, 0x69, 0x6d, 0x3b, 0x53, 0x6f, 0x79, 0x69, 0x73, 0x69, 0x6d, 0x0a,
+    0x45, 0x63, 0x65, 0x3b, 0x59, 0xfd, 0x6c, 0x6d, 0x61, 0x7a
   ]);
   const text = excel.decodeText(bytes);
   const people = excel.peopleFromRows(excel.readCsv(text));
   assert.equal(people[0].name, 'Ece Yılmaz');
-  assert.equal(people[0].company, 'Limak');
 });
 
 async function deflateZip(stored) {

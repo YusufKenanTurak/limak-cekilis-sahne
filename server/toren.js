@@ -145,7 +145,7 @@ async function rememberHash(ceremony) {
   ceremony.listHash = ceremony.prizes && ceremony.prizes.length ? await listOf(ceremony.people, ceremony.excluded, ceremony.prizes) : null;
 }
 
-async function putExcel(state, user, file, kind) {
+async function putExcel(state, user, file, kind, distinctions) {
   if (!EDITORS.has(user.role)) throw fail(403, 'Bu hesap dosya yükleyemez.');
   if (state.ceremony && (state.ceremony.status === 'kilitli' || state.ceremony.status === 'cekilis')) throw fail(409, 'Kilitten sonra dosya değişmez.');
   if (state.ceremony && state.ceremony.status === 'onay_bekliyor') throw fail(409, 'Onay bekleyen kilit duruyor. Önce düzenlemeye geri alın.');
@@ -154,8 +154,11 @@ async function putExcel(state, user, file, kind) {
   const digest = sha256(bytes);
   const again = kind !== 'haric' && known(state, digest, null);
   let loaded;
-  try { loaded = await peopleFrom(bytes); }
-  catch (error) { throw fail(400, error.message); }
+  try { loaded = await peopleFrom(bytes, distinctions); }
+  catch (error) {
+    if (error.needsDistinction) throw error;
+    throw fail(400, error.message);
+  }
   const now = Date.now();
   const ceremony = state.ceremony && state.ceremony.status === 'taslak' ? state.ceremony : {
     id: crypto.randomBytes(8).toString('hex'),
@@ -171,10 +174,12 @@ async function putExcel(state, user, file, kind) {
   if (kind === 'haric') {
     ceremony.exclusion = { fileName: file.name, sha256: digest, byteLength: bytes.length, bytes: bytes.toString('base64') };
     ceremony.excluded = loaded.people.map((person, index) => ({ id: index + 1, ...person }));
+    ceremony.exclusionDistinctions = loaded.distinctions;
   } else {
     ceremony.excel = { fileName: file.name, sha256: digest, byteLength: bytes.length, sheetProtected: await sheetProtected(bytes), bytes: bytes.toString('base64') };
     ceremony.people = loaded.people.map((person, index) => ({ id: index + 1, ...person }));
-    ceremony.duplicateCount = loaded.duplicates.length;
+    ceremony.distinctions = loaded.distinctions;
+    ceremony.duplicateCount = loaded.distinctions.length;
     ceremony.uploadedBy = user.username;
     ceremony.earlierCeremony = again;
     ceremony.status = 'taslak';
@@ -301,7 +306,7 @@ async function draw(state, user, nextBeacon, identity) {
   ceremony.round = beacon.round;
   ceremony.randomness = beacon.randomness;
   ceremony.signature = beacon.signature;
-  ceremony.pool = session.pool.map(person => ({ name: person.name, company: person.company || '' }));
+  ceremony.pool = session.pool.map(person => ({ name: person.name }));
   ceremony.opened = session.results.map(() => 0);
   ceremony.cur = 0;
   if (ceremony.excel.bytes) ceremony.excel.sheetProtected = await sheetProtected(Buffer.from(ceremony.excel.bytes, 'base64'));
@@ -337,13 +342,15 @@ async function draw(state, user, nextBeacon, identity) {
       signature: identity.release.signature,
       files: identity.release.manifest.files
     },
+    distinctions: ceremony.distinctions || [],
+    exclusionDistinctions: ceremony.exclusionDistinctions || [],
     prizes: session.record.prizes,
     results: session.results.map(prize => ({
       title: prize.title,
       prize: prize.prize,
       count: prize.count,
       slots: prize.slots || null,
-      winners: prize.winners.map(winner => ({ name: winner.name, company: winner.company, label: winner.label, prize: winner.prize }))
+      winners: prize.winners.map(winner => ({ name: winner.name, label: winner.label, prize: winner.prize }))
     }))
   };
   ceremony.denetim = appendEvent(ceremony.denetim, 'yayin', { proofSha256: proofSha256(ceremony.proof) }, ceremony.drawnAt);

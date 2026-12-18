@@ -16,9 +16,9 @@ function sheetProtected(bytes) {
   return excel.writeProtected(bytes);
 }
 
-async function peopleFrom(bytes) {
+async function peopleFrom(bytes, distinctions) {
   const incoming = await excel.readRosterFile('liste.xlsx', bytes);
-  return roster.addPeople([], incoming);
+  return roster.settle(incoming, distinctions);
 }
 
 function poolOf(people, excluded) {
@@ -26,7 +26,7 @@ function poolOf(people, excluded) {
 }
 
 async function listOf(people, excluded, prizes) {
-  const pool = poolOf(people, excluded).map(person => ({ name: person.name, company: person.company || '' }));
+  const pool = poolOf(people, excluded).map(person => ({ name: person.name }));
   return draw.listHash(draw.canonicalPeople(pool), draw.canonicalPrizes(prizes));
 }
 
@@ -47,12 +47,15 @@ async function verifyPackage({ excelBytes, exclusionBytes, result, drand }) {
     return { ok: false, lines: ['Excel dosyasının SHA-256 değeri sonuç dosyasındaki değerle aynı değil. Bu, çekilişe verilen kilitli dosya değil.'] };
   }
   lines.push('Excel dosyasının SHA-256 değeri sonuçtaki değerle aynı.');
-  const loaded = await peopleFrom(excelBytes);
+  let loaded;
+  try { loaded = await peopleFrom(excelBytes, result.distinctions || null); }
+  catch (error) { return { ok: false, lines: lines.concat(error.message) }; }
   let excluded = [];
   if (result.exclusionSha256) {
     if (!exclusionBytes) return { ok: false, lines: lines.concat('Sonuç bir hariç dosyası bekliyor. O dosyayı da verin.') };
     if (sha256(exclusionBytes) !== result.exclusionSha256) return { ok: false, lines: lines.concat('Hariç dosyasının SHA-256 değeri tutmuyor.') };
-    excluded = (await peopleFrom(exclusionBytes)).people;
+    try { excluded = (await peopleFrom(exclusionBytes, result.exclusionDistinctions || null)).people; }
+    catch (error) { return { ok: false, lines: lines.concat(error.message) }; }
     lines.push('Hariç dosyasının SHA-256 değeri tutuyor.');
   }
   if (result.algorithm !== draw.VERSION) {
@@ -90,7 +93,7 @@ async function verifyPackage({ excelBytes, exclusionBytes, result, drand }) {
     return { ok: false, lines: lines.concat('Çekiliş turu, duyurulan turun bir sonraki turu değil ya da rastgelelik sonuçla aynı değil.') };
   }
   lines.push('Çekiliş turu ' + beacon.round + ' ve rastgelelik, imza kontrolünden sonra sonuçla aynı.');
-  const record = await draw.prepare(poolOf(loaded.people, excluded).map(person => ({ name: person.name, company: person.company || '' })), result.prizes, beacon);
+  const record = await draw.prepare(poolOf(loaded.people, excluded).map(person => ({ name: person.name })), result.prizes, beacon);
   if (record.listHash !== result.listHash || record.announcedRound !== result.announcedRound) {
     return { ok: false, lines: lines.concat('Kayıt yeniden kurulamadı.') };
   }

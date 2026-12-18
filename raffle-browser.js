@@ -200,7 +200,7 @@ function boot() {
   const context = canvas.getContext('2d');
 
   function labelOf(person) {
-    return person.company ? person.name + ' · ' + person.company : person.name;
+    return person.name;
   }
   function pool() { return roster.eligible(people, excluded); }
   function winnerTotal() {
@@ -217,7 +217,11 @@ function boot() {
     if (typeof opts.body === 'string') headers['Content-Type'] = 'application/json';
     const response = await fetch(publicBase() + path, { method: opts.method || 'GET', headers, body: opts.body, credentials: 'same-origin' });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw Error(data.error || 'İstek tamamlanamadı.');
+    if (!response.ok) {
+      const error = Error(data.error || 'İstek tamamlanamadı.');
+      error.needsDistinction = data.needsDistinction;
+      throw error;
+    }
     return data;
   }
   function forgetBrowser() {
@@ -253,7 +257,7 @@ function boot() {
     if (Number.isSafeInteger(durum.announcedRound)) lines.push('Duyurulan tur ' + durum.announcedRound + (Number.isSafeInteger(durum.round) ? ' · doğrulama ' + durum.round : ' · çekiliş bir sonraki turla yapılacak'));
     if (durum.approvedBy && Number.isSafeInteger(durum.announcedRound)) lines.push('Kilit ' + durum.approvedBy + ' tarafından tur ' + durum.announcedRound + ' iken sabitlendi.');
     lines.push(durum.sheetProtected ? 'Excel yazma koruması var.' : 'Excel yazma koruması görünmüyor. Kilit, bu baytların SHA-256 değeridir.');
-    if (durum.duplicateCount) lines.push(durum.duplicateCount + ' yinelenen satır tek kişi sayıldı. Dosya hash’i tüm baytları kapsar.');
+    if (durum.duplicateCount) lines.push(durum.duplicateCount + ' mükerrer isme şirket eki yazıldı. Dosya hash’i tüm baytları kapsar.');
     if (durum.earlierCeremony) lines.push('Bu dosya daha önce bir törende kullanıldı. Çekiliş yine yapılır. Sonuç dosyasında da yazar.');
     box.textContent = lines.join('\n');
   }
@@ -299,7 +303,7 @@ function boot() {
     report = result;
   }
   function setBusy(busy) {
-    ['addxl', 'file', 'samplePeople', 'exportPeople', 'clearpeople', 'addone', 'newname', 'surname', 'company', 'excludedFile', 'sampleExcluded', 'clearExcluded', 'addPrize', 'resetPrizes'].forEach(id => { $(id).disabled = busy; });
+    ['addxl', 'file', 'samplePeople', 'exportPeople', 'clearpeople', 'addone', 'newname', 'surname', 'excludedFile', 'sampleExcluded', 'clearExcluded', 'addPrize', 'resetPrizes'].forEach(id => { $(id).disabled = busy; });
     $('clearResults').hidden = !busy;
   }
   function renderReport() {
@@ -320,12 +324,6 @@ function boot() {
         list.className = 'muted';
         list.textContent = report.duplicates.map(labelOf).join(', ');
         note.appendChild(list);
-        const again = document.createElement('button');
-        again.className = 'b';
-        again.type = 'button';
-        again.textContent = 'Bunlar farklı kişiler, yine de ekle';
-        again.onclick = () => { adopt(roster.addPeople(people, report.duplicates, true)); report = { ...report, added: report.duplicates, duplicates: [], src: report.src }; renderReport(); renderPrep(); remember(); };
-        note.appendChild(again);
       }
     }
     $('report').appendChild(note);
@@ -456,7 +454,7 @@ function boot() {
     $('startNote').textContent = problem || (people.length ? active.length + ' kişi · ' + winnerTotal() + ' ödül hazır. Bir kişi bir ödül alır.' : statusText);
     $('ledgerNote').textContent = statusText;
     const token = ++noteToken;
-    if (people.length && prizes.length) draw.commitList(active.map(person => ({ name: person.name, company: person.company || '' })), prizes).then(committed => {
+    if (people.length && prizes.length) draw.commitList(active.map(person => ({ name: person.name })), prizes).then(committed => {
       if (token !== noteToken) return;
       frozenHash = committed.listHash;
       paintHash();
@@ -470,18 +468,71 @@ function boot() {
     renderPrizes();
     renderExcluded();
   }
-  async function importFiles(files, asExcluded) {
+  function askDistinctions(file, asExcluded, rows) {
+    const box = $('report');
+    box.replaceChildren();
+    const note = document.createElement('div');
+    note.className = 'note warn';
+    note.textContent = file.name + ': aynı isim birden fazla. Şirketi sorup ismin sonuna yazın.';
+    const form = document.createElement('form');
+    rows.forEach(item => {
+      const line = document.createElement('div');
+      line.className = 'line';
+      line.style.flexDirection = 'column';
+      line.style.alignItems = 'stretch';
+      const label = document.createElement('span');
+      label.className = 'muted';
+      label.textContent = 'Satır ' + item.row + ' · ' + item.name;
+      const input = document.createElement('input');
+      input.className = 'in';
+      input.style.width = '100%';
+      input.required = true;
+      input.placeholder = 'Şirket';
+      input.dataset.row = String(item.row);
+      input.autocomplete = 'off';
+      line.append(label, input);
+      form.appendChild(line);
+    });
+    const button = document.createElement('button');
+    button.className = 'b gold';
+    button.type = 'submit';
+    button.textContent = 'İsimlerin sonuna ekle';
+    form.appendChild(button);
+    form.onsubmit = event => {
+      event.preventDefault();
+      button.disabled = true;
+      const marks = [...form.querySelectorAll('input')].map(input => ({ row: Number(input.dataset.row), suffix: input.value }));
+      importFiles([file], asExcluded, marks).finally(() => { button.disabled = false; });
+    };
+    box.append(note, form);
+  }
+  async function importFiles(files, asExcluded, distinctions) {
+    let asked = false;
     for (const file of files) {
       try {
         const body = new FormData();
         body.append('dosya', file, file.name);
         body.append('tur', asExcluded ? 'haric' : 'liste');
+        if (distinctions) body.append('ayirt', JSON.stringify(distinctions));
         const state = await api('/api/excel', { method: 'POST', body });
         applyState(state);
         report = { src: file.name, excelSha256: asExcluded ? state.exclusionSha256 : state.excelSha256, count: asExcluded ? state.excludedCount : state.count, added: [], duplicates: [] };
-      } catch (error) { report = { error: error.message, src: file.name }; }
+      } catch (error) {
+        if (error.needsDistinction) { askDistinctions(file, asExcluded, error.needsDistinction); asked = true; continue; }
+        report = { error: error.message, src: file.name };
+        if (distinctions) {
+          const box = $('report');
+          const old = box.querySelector('.note.err');
+          if (old) old.remove();
+          const warn = document.createElement('div');
+          warn.className = 'note err';
+          warn.textContent = error.message;
+          box.prepend(warn);
+          asked = true;
+        }
+      }
     }
-    renderReport();
+    if (!asked) renderReport();
     renderPrep();
   }
   function measure() { reelH = reel.clientHeight; itemH = items[0].offsetHeight || reelH / 3; }
@@ -884,12 +935,6 @@ function boot() {
       const group = document.createElement('div'); group.className = 'wn';
       const person = document.createElement('div'); person.className = 'nm'; person.textContent = winner.name;
       group.appendChild(person);
-      if (winner.company) {
-        const firm = document.createElement('div');
-        firm.className = 'co';
-        firm.textContent = winner.company.toLocaleUpperCase('tr-TR');
-        group.appendChild(firm);
-      }
       lineup.appendChild(group);
     });
     const ruleBottom = document.createElement('div'); ruleBottom.className = 'rule b';
@@ -1191,7 +1236,7 @@ function boot() {
   }
   async function showCommitment() {
     try {
-      const committed = await draw.commitList(pool().map(person => ({ name: person.name, company: person.company || '' })), prizes);
+      const committed = await draw.commitList(pool().map(person => ({ name: person.name })), prizes);
       frozenHash = committed.listHash;
       if (!session) proof();
     } catch { frozenHash = ''; }
@@ -1353,13 +1398,13 @@ function boot() {
   ['dragenter', 'dragover'].forEach(name => $('drop').addEventListener(name, event => { event.preventDefault(); $('drop').classList.add('over'); }));
   ['dragleave', 'drop'].forEach(name => $('drop').addEventListener(name, event => { event.preventDefault(); $('drop').classList.remove('over'); }));
   $('drop').addEventListener('drop', event => importFiles([...event.dataTransfer.files], false));
-  $('samplePeople').onclick = () => download('katilimci-ornek.xlsx', excel.xlsxBytes('Katılımcılar', [['İsim', 'Soyisim', 'Şirket'], ['Ayşe', 'Yılmaz', 'Örnek Şirket A.Ş.'], ['Mehmet', 'Kaya', 'Örnek Şirket Ltd.']]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  $('sampleExcluded').onclick = () => download('haric-liste-ornek.xlsx', excel.xlsxBytes('Hariç', [['İsim', 'Soyisim', 'Şirket'], ['Zeynep', 'Demir', 'Örnek Şirket A.Ş.']]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  $('exportPeople').onclick = () => download('katilimcilar.xlsx', excel.xlsxBytes('Katılımcılar', [['İsim', 'Soyisim', 'Şirket'], ...people.map(person => [person.firstName, person.lastName, person.company])]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  $('samplePeople').onclick = () => download('katilimci-ornek.xlsx', excel.xlsxBytes('Katılımcılar', [['İsim', 'Soyisim'], ['Ayşe', 'Yılmaz'], ['Mehmet', 'Kaya']]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  $('sampleExcluded').onclick = () => download('haric-liste-ornek.xlsx', excel.xlsxBytes('Hariç', [['İsim', 'Soyisim'], ['Zeynep', 'Demir']]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  $('exportPeople').onclick = () => download('katilimcilar.xlsx', excel.xlsxBytes('Katılımcılar', [['İsim', 'Soyisim'], ...people.map(person => [person.firstName, person.name.slice(person.firstName.length).trim()])]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   $('exportWinners').onclick = () => {
     if (!session) return;
-    const rows = [['Çekiliş', 'Ödül', 'İsim', 'Şirket']];
-    session.results.forEach(prize => prize.winners.forEach(winner => rows.push([prize.title, winner.prize, winner.name, winner.company])));
+    const rows = [['Çekiliş', 'Ödül', 'İsim']];
+    session.results.forEach(prize => prize.winners.forEach(winner => rows.push([prize.title, winner.prize, winner.name])));
     download('kazananlar.xlsx', excel.xlsxBytes('Kazananlar', rows), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   };
   $('clearpeople').onclick = async () => {

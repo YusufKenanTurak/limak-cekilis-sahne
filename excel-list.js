@@ -268,13 +268,15 @@ function decodeText(bytes) {
 
 function peopleFromRows(rows) {
   const headings = (rows[0] || []).map(fold);
-  const columns = [['isim', 'ad'], ['soyisim', 'soyad'], ['sirket']].map(options => headings.findIndex(value => options.includes(value)));
-  if (columns.includes(-1)) throw Error('İsim, Soyisim ve Şirket başlıkları gerekli.');
+  const nameAt = headings.findIndex(value => value === 'isim' || value === 'ad');
+  const lastAt = headings.findIndex(value => value === 'soyisim' || value === 'soyad');
+  if (nameAt < 0 || lastAt < 0) throw Error('İsim ve Soyisim başlıkları gerekli.');
   return rows.slice(1).flatMap((row, index) => {
     if (!row || !row.some(value => squash(value))) return [];
-    const [firstName, lastName, company] = columns.map(column => squash(row[column]).normalize('NFC'));
-    if (!firstName || !lastName || !company) throw Error((index + 2) + '. satırda isim, soyisim veya şirket eksik.');
-    return [personFrom(firstName, lastName, company)];
+    const firstName = squash(row[nameAt]).normalize('NFC');
+    const lastName = squash(row[lastAt]).normalize('NFC');
+    if (!firstName || !lastName) throw Error((index + 2) + '. satırda isim veya soyisim eksik.');
+    return [{ ...personFrom(firstName, lastName), row: index + 2 }];
   });
 }
 

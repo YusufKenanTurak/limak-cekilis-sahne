@@ -9,46 +9,66 @@ test('Türkçe büyük harf aynı kişiye katlanır', () => {
   assert.equal(fold('  Ece   Yılmaz '), 'ece yilmaz');
 });
 
-test('Aynı isim ve şirket ikinci kez eklenmez', () => {
-  const first = roster.addPeople([], [{ firstName: 'Ece', lastName: 'Yılmaz', company: 'Limak' }]);
+test('Aynı isim ikinci kez eklenmez, sona eklenen ek ayırır', () => {
+  const first = roster.addPeople([], [{ firstName: 'Ece', lastName: 'Yılmaz' }]);
   const second = roster.addPeople(first.people, [
-    { firstName: 'ece', lastName: 'yılmaz', company: 'LİMAK' },
-    { firstName: 'Ece', lastName: 'Yılmaz', company: 'Nova' }
+    { firstName: 'ece', lastName: 'yılmaz' },
+    { firstName: 'Ece', lastName: 'Yılmaz', suffix: 'Nova' }
   ]);
   assert.equal(second.duplicates.length, 1);
   assert.equal(second.added.length, 1);
+  assert.equal(second.added[0].name, 'Ece Yılmaz · Nova');
   assert.equal(second.people.length, 2);
-  const forced = roster.addPeople(second.people, second.duplicates, true);
-  assert.equal(forced.added.length, 1);
-  assert.equal(forced.people.length, 3);
 });
 
-test('Eksik şirket veya isim eklenemez', () => {
-  assert.throws(() => roster.personFrom('Ece', '', 'Limak'), /Geçersiz/);
-  assert.throws(() => roster.personFrom('Ece', 'Yılmaz', ''), /Geçersiz/);
-});
-
-test('Hariç liste eşleşeni havuzdan çıkarır, şirketsiz kaydı da bırakmaz', () => {
-  const people = [
-    { id: 1, ...roster.personFrom('Ece', 'Yılmaz', 'Limak') },
-    { id: 2, ...roster.personFrom('Mert', 'Kaya', 'Nova') },
-    { id: 3, firstName: 'Ali', lastName: 'Demir', company: '', name: 'Ali Demir' }
+test('Mükerrer isim ek sorar, aynı ek ve tekil satır reddedilir', () => {
+  const incoming = [
+    { firstName: 'Ece', lastName: 'Yılmaz', row: 2 },
+    { firstName: 'Mert', lastName: 'Kaya', row: 3 },
+    { firstName: 'Ece', lastName: 'Yılmaz', row: 4 }
   ];
-  const excluded = [roster.personFrom('ECE', 'YILMAZ', 'limak')];
+  const asked = (() => { try { roster.settle(incoming, null); return null; } catch (error) { return error; } })();
+  assert.equal(asked.status, 409);
+  assert.deepEqual(asked.needsDistinction.map(item => item.row), [2, 4]);
+  const settled = roster.settle(incoming, [{ row: 2, suffix: 'Limak' }, { row: 4, suffix: 'Nova' }]);
+  assert.deepEqual(settled.people.map(person => person.name).sort(), ['Ece Yılmaz · Limak', 'Ece Yılmaz · Nova', 'Mert Kaya']);
+  assert.equal(settled.duplicates.length, 0);
+  assert.throws(() => roster.settle(incoming, [{ row: 2, suffix: 'Limak' }, { row: 4, suffix: 'Limak' }]), /hâlâ aynı isim/);
+  assert.throws(() => roster.settle(incoming, [{ row: 2, suffix: 'Limak' }, { row: 3, suffix: 'Nova' }, { row: 4, suffix: 'Atlas' }]), /Tekil satır/);
+  assert.throws(() => roster.settle(incoming, [{ row: 2, suffix: 'Limak' }]), /gerekli/);
+  const unique = roster.settle([{ firstName: 'Ayşe', lastName: 'Yılmaz', row: 2 }], null);
+  assert.equal(unique.people[0].name, 'Ayşe Yılmaz');
+  assert.deepEqual(unique.distinctions, []);
+});
+
+test('Eksik isim eklenemez, boş ek yok sayılır', () => {
+  assert.throws(() => roster.personFrom('Ece', ''), /Geçersiz/);
+  assert.equal(roster.personFrom('Ece', 'Yılmaz', '').name, 'Ece Yılmaz');
+  assert.equal(roster.personFrom('Ece', 'Yılmaz', '   ').name, 'Ece Yılmaz');
+});
+
+test('Hariç liste eşleşeni havuzdan çıkarır', () => {
+  const people = [
+    { id: 1, ...roster.personFrom('Ece', 'Yılmaz') },
+    { id: 2, ...roster.personFrom('Mert', 'Kaya') },
+    { id: 3, ...roster.personFrom('Ali', 'Demir') }
+  ];
+  const excluded = [roster.personFrom('ECE', 'YILMAZ')];
   const pool = roster.eligible(people, excluded);
-  assert.deepEqual(pool.map(person => person.id), [2]);
+  assert.deepEqual(pool.map(person => person.id), [2, 3]);
   assert.deepEqual(roster.eligible(people, []).map(person => person.id), [1, 2, 3]);
 });
 
-test('Arama katlanmış isim ve şirkette çalışır, kişi silinir', () => {
+test('Arama katlanmış isimde çalışır, kişi silinir', () => {
   const people = [
     { id: 7, ...roster.personFrom('Selin', 'Koç', 'Limak') },
-    { id: 8, ...roster.personFrom('Can', 'Aksoy', 'Nova') }
+    { id: 8, ...roster.personFrom('Can', 'Aksoy') }
   ];
-  assert.deepEqual(people.filter(person => roster.matches(person, 'koç limak')).map(person => person.id), [7]);
+  assert.equal(people[0].name, 'Selin Koç · Limak');
+  assert.deepEqual(people.filter(person => roster.matches(person, 'koç')).map(person => person.id), [7]);
   assert.equal(people.filter(person => roster.matches(person, '')).length, 2);
   const removed = roster.removePerson(people, 7);
-  assert.equal(removed.removed.name, 'Selin Koç');
+  assert.equal(removed.removed.name, 'Selin Koç · Limak');
   assert.deepEqual(removed.people.map(person => person.id), [8]);
   assert.throws(() => roster.removePerson(people, 99), /bulunamadı/);
 });

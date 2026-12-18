@@ -23,8 +23,7 @@ const SCHEME = 'bls-unchained-g1-rfc9380';
 
 function personOf(value) {
   const name = clean(typeof value === 'string' ? value : value?.name, 120);
-  const company = value && typeof value === 'object' && value.company ? clean(value.company, 200) : '';
-  return { name, company, label: company ? name + ' · ' + company : name };
+  return { name, label: name };
 }
 
 function canonicalPeople(input) {
@@ -32,7 +31,7 @@ function canonicalPeople(input) {
   const people = input.map(personOf);
   const seen = new Set();
   for (const person of people) {
-    const key = fold(person.name) + '\u0000' + fold(person.company);
+    const key = fold(person.name);
     if (seen.has(key)) throw Error('Aynı kişi iki kez yazılamaz: ' + person.label);
     seen.add(key);
   }
@@ -75,7 +74,7 @@ async function sha256Hex(text) {
 
 async function listHash(people, prizes) {
   return sha256Hex(JSON.stringify({
-    people: people.map(person => [person.name, person.company]),
+    people: people.map(person => person.name),
     prizes: prizes.map(prize => [prize.title, prize.prize, prize.count, prize.slots || null])
   }));
 }
@@ -151,7 +150,6 @@ async function winnersFromBeacon(record, beacon) {
       ...prize,
       winners: indexes.slice(cursor, cursor + prize.count).map((index, ordinal) => ({
         name: people[index].name,
-        company: people[index].company,
         label: people[index].label,
         prize: prize.slots ? prize.slots[ordinal] : prize.prize
       }))

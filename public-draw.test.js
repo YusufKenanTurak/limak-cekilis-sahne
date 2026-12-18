@@ -5,9 +5,9 @@ const draw = require('./public-draw');
 
 const beacon = { round: 10, randomness: 'ab'.repeat(32) };
 const people = [
-  { name: 'Zeynep Demir', company: 'Limak' },
-  { name: 'Ece Yılmaz', company: 'Limak' },
-  { name: 'Mert Kaya', company: 'Nova' }
+  { name: 'Zeynep Demir' },
+  { name: 'Ece Yılmaz' },
+  { name: 'Mert Kaya' }
 ];
 const prizes = [
   { title: 'Birincilik', prize: 'iPhone Duo', count: 1 },
@@ -15,8 +15,8 @@ const prizes = [
 ];
 
 test('Sabit liste ve sabit rastgelelik altın sonucu üretir', async () => {
-  const record = await draw.prepare(['  Zeynep Demir  '].map(name => ({ name, company: 'Limak' })).concat(people.slice(1)), prizes, beacon);
-  assert.equal(record.listHash, '5da3c25d59ac42bdc893d397ef71440ecb580feda487f8829424276cf887baba');
+  const record = await draw.prepare(['  Zeynep Demir  '].map(name => ({ name })).concat(people.slice(1)), prizes, beacon);
+  assert.equal(record.listHash, '4fc738caa2b13d06e438f35b44ea34bc80f0bc1c48c65282b1c01b6b2f8d70db');
   assert.equal(record.announcedRound, 9);
   assert.equal(record.round, 10);
   assert.equal(draw.targetRound(record.announcedRound), record.round);
@@ -24,8 +24,8 @@ test('Sabit liste ve sabit rastgelelik altın sonucu üretir', async () => {
   const second = await draw.winnersFromBeacon(record, beacon);
   assert.deepEqual(second, first);
   assert.deepEqual(first.map(prize => prize.winners.map(winner => [winner.label, winner.prize])), [
-    [['Zeynep Demir · Limak', 'iPhone Duo']],
-    [['Ece Yılmaz · Limak', 'iPad Air'], ['Mert Kaya · Nova', 'AirPods Pro']]
+    [['Zeynep Demir', 'iPhone Duo']],
+    [['Ece Yılmaz', 'iPad Air'], ['Mert Kaya', 'AirPods Pro']]
   ]);
   assert.equal(new Set(first.flatMap(prize => prize.winners.map(winner => winner.label))).size, 3);
 });
@@ -46,7 +46,7 @@ test('Liste sırası sonucu değiştirmez, rastgelelik ve müdahale değiştirir
 });
 
 test('Aynı kişi, eksik kişi ve bozuk ödül reddedilir', async () => {
-  await assert.rejects(() => draw.prepare(people.concat([{ name: 'ece yılmaz', company: 'limak' }]), prizes, beacon), /iki kez/);
+  await assert.rejects(() => draw.prepare(people.concat([{ name: 'ece yılmaz' }]), prizes, beacon), /iki kez/);
   await assert.rejects(() => draw.prepare(people.slice(0, 1), prizes, beacon), /az/);
   await assert.rejects(() => draw.prepare(people, [{ title: 'Boş', prize: 'Ödül', count: 0 }], beacon), /1 ile 20/);
   await assert.rejects(() => draw.prepare(people, [{ title: 'Tek', slots: ['Yalnız'] }], beacon), /2 ile 20/);
@@ -55,8 +55,13 @@ test('Aynı kişi, eksik kişi ve bozuk ödül reddedilir', async () => {
   await assert.rejects(() => draw.prepare(people, prizes, { round: 0, randomness: 'ab'.repeat(32) }), /doğrulanamadı/);
 });
 
-test('Aynı isim farklı şirkette iki kişidir', async () => {
-  const pair = [{ name: 'Ece Yılmaz', company: 'Limak' }, { name: 'Ece Yılmaz', company: 'Nova' }];
+test('Aynı isim reddedilir, ismin sonundaki ek iki kişi yapar', async () => {
+  await assert.rejects(() => draw.prepare(
+    [{ name: 'Ece Yılmaz' }, { name: 'Ece Yılmaz' }],
+    [{ title: 'Çekiliş', prize: 'Ödül', count: 1 }],
+    beacon
+  ), /iki kez/);
+  const pair = [{ name: 'Ece Yılmaz · Limak' }, { name: 'Ece Yılmaz · Nova' }];
   const record = await draw.prepare(pair, [{ title: 'Çekiliş', prize: 'Ödül', count: 1 }], beacon);
   assert.equal(record.people.length, 2);
   assert.notEqual(record.people[0].label, record.people[1].label);
@@ -70,7 +75,7 @@ test('Reddetme sınırı üst kuyruğu seçime katmaz', () => {
 });
 
 test('Altı yüz kişide her çekiliş bir kişi açar ve kimse ikinci ödül alamaz', async () => {
-  const people = Array.from({ length: 600 }, (_, index) => ({ name: 'Katılımcı ' + String(index + 1).padStart(3, '0'), company: 'Limak' }));
+  const people = Array.from({ length: 600 }, (_, index) => ({ name: 'Katılımcı ' + String(index + 1).padStart(3, '0') }));
   const single = Array.from({ length: 11 }, (_, index) => ({ title: 'Çekiliş ' + (index + 1), prize: 'Ödül ' + (index + 1), count: 1 }));
   const record = await draw.prepare(people, single, beacon);
   const results = await draw.winnersFromBeacon(record, beacon);

@@ -108,7 +108,7 @@ npm ci</code></pre>
     <ul>
       <li><strong>Excel dosyasının SHA-256 değeri sonuçtaki değerle aynı.</strong> Elinizdeki Excel dosyasının baytları, sonuç dosyasında belirtilen dosyayla aynıdır.</li>
       <li><strong>Algoritma adı programla aynı.</strong> Sonuç dosyasındaki ad <code>draw-algorithm-v2-public-drand</code> ise kullanılan algoritma bu klasördeki fonksiyonla eşleşir. Ekrandaki sürüm etiketi de aynı adı gösterir. Bu değerler ayrı ayrı elle girilmez; program başlatılırken birbiriyle uyuşmadıkları tespit edilirse program açılmaz.</li>
-      <li><strong>Liste özeti aynı.</strong> Excel dosyasından okunan isimler ve şirketler, sonuçtaki ödüllerle birlikte sonuç dosyasında belirtilen özete bağlanır. Özet, kişilerin listedeki sırasından etkilenmez. Aynı kişi listede iki kez yer alamaz.</li>
+      <li><strong>Liste özeti aynı.</strong> Excel dosyasından okunan isimler, sonuçtaki ödüllerle birlikte sonuç dosyasında belirtilen özete bağlanır. Özet, kişilerin listedeki sırasından etkilenmez. Aynı isim listede iki kez yer alamaz. Mükerrer isim yüklenirse sistem her kayıt için şirket sorar ve bu eki ismin sonuna yazar; özet bu son hali kullanır.</li>
       <li><strong>Duyurulan tur doğrulandı.</strong> Sonuç dosyasında belirtilen duyuru turunun drand tarafından yayımlandığı ve imzasının geçerli olduğu doğrulanır.</li>
       <li><strong>Çekiliş turu ve rastgele değer eşleşiyor.</strong> Kullanılan tur, duyurulan turu izleyen turdur. İmza doğrulandıktan sonra elde edilen rastgele değer, sonuç dosyasındaki değerle karşılaştırılır.</li>
       <li><strong>Kazananlar yeniden hesaplandı.</strong> Aynı dosya, aynı ödüller ve aynı rastgele değer kullanıldığında aynı kazananlar elde edilir. Sonuç dosyasındaki kazananlardan biri değiştirilmişse bu doğrulama adımı başarısız olur.</li>
@@ -117,7 +117,7 @@ npm ci</code></pre>
     <h2>Bir doğrulama adımı başarısız olursa</h2>
     <ul>
       <li><strong>SHA-256 özeti eşleşmiyorsa:</strong> Elinizdeki dosya sonuç dosyasında belirtilen dosyayla aynı değildir. Drive'daki kopya sonradan kaydedilmiş olabilir veya indirdiğiniz dosyayı açıp yeniden kaydetmiş olabilirsiniz. Özgün, indirilmiş kopyayı kullanın.</li>
-      <li><strong>Liste özeti eşleşmiyorsa:</strong> Excel dosyasındaki isim veya şirket bilgileri, çekilişte kullanılan listedeki bilgilerden farklıdır. Bu kontrol, okunan kişileri sonuç dosyasındaki özetle karşılaştırır.</li>
+      <li><strong>Liste özeti eşleşmiyorsa:</strong> Excel dosyasındaki isimler, ya da mükerrer isimlere sonradan yazılan ekler, çekilişte kullanılan listedeki bilgilerden farklıdır. Bu kontrol, okunan kişileri sonuç dosyasındaki özetle karşılaştırır.</li>
       <li><strong>Tur veya imza doğrulanmıyorsa:</strong> Sonuç dosyasındaki rastgele değer, belirtilen turun yayımlanmış ve imzalanmış değeriyle doğrulanamıyor demektir.</li>
       <li><strong>Kazananlar eşleşmiyorsa:</strong> Sonuç dosyasındaki isimler, bu Excel dosyası ve doğrulanan tur kullanılarak yeniden elde edilen isimlerle aynı değildir. Sonuç dosyası değiştirilmiş olabilir.</li>
     </ul>

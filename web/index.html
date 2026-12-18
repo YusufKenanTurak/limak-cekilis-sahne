@@ -295,13 +295,12 @@
         <button class="b" id="clearpeople" type="button">Listeyi temizle</button>
       </div>
       <input class="file" id="file" type="file" accept=".xlsx,.csv,.txt">
-      <div class="drop" id="drop"><b>Drive’daki kilitli Excel dosyasını buraya bırakın</b> ya da seçin<br><span class="muted">Başlıklar: İsim, Soyisim, Şirket. Hash, dosya seçilir seçilmez görünür.</span></div>
+      <div class="drop" id="drop"><b>Drive’daki kilitli Excel dosyasını buraya bırakın</b> ya da seçin<br><span class="muted">Başlıklar: İsim, Soyisim. Aynı isim birden fazlaysa şirket sorulur ve ismin sonuna yazılır. Hash, dosya seçilir seçilmez görünür.</span></div>
       <div class="hashbox" id="excelHash">Dosya henüz yüklenmedi. Drive’daki kilitli Excel seçildiğinde SHA-256 burada görünür.</div>
       <div id="report"></div>
       <div class="line manual">
         <input class="in" id="newname" placeholder="İsim" autocomplete="off">
         <input class="in" id="surname" placeholder="Soyisim" autocomplete="off">
-        <input class="in" id="company" placeholder="Şirket" autocomplete="off">
         <button class="b" id="addone" type="button">Ekle</button>
       </div>
       <div class="line"><input class="in" id="search" placeholder="Ara ve listeden çıkar" autocomplete="off"></div>
@@ -333,6 +332,6 @@
   </div>
 </div>
 <div class="toast" id="toast" hidden><span id="toastText"></span><button class="b" id="toastBtn" type="button">Geri al</button></div>
-<script src="raffle.bundle.js?v=25"></script>
+<script src="raffle.bundle.js?v=26"></script>
 </body>
 </html>

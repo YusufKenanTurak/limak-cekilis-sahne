@@ -19,10 +19,10 @@ const prizes = [
 
 function workbook() {
   return excel.xlsxBytes('Katılımcılar', [
-    ['İsim', 'Soyisim', 'Şirket'],
-    ['Zeynep', 'Demir', 'Limak'],
-    ['Ece', 'Yılmaz', 'Limak'],
-    ['Mert', 'Kaya', 'Nova']
+    ['İsim', 'Soyisim'],
+    ['Zeynep', 'Demir'],
+    ['Ece', 'Yılmaz'],
+    ['Mert', 'Kaya']
   ]);
 }
 
@@ -189,7 +189,7 @@ test('kilitli excel, ayrı onay ve hesapsız doğrulama', async () => {
     assert.equal(drawn.data.session.record.algorithm, draw.VERSION);
     assert.equal(drawn.data.session.record.excelSha256, sha256(bytes));
     const expected = await draw.winnersFromBeacon(await draw.prepare(
-      [{ name: 'Zeynep Demir', company: 'Limak' }, { name: 'Ece Yılmaz', company: 'Limak' }, { name: 'Mert Kaya', company: 'Nova' }],
+      [{ name: 'Zeynep Demir' }, { name: 'Ece Yılmaz' }, { name: 'Mert Kaya' }],
       prizes,
       beacon(10, 'bb')
     ), beacon(10, 'bb'));
@@ -251,6 +251,117 @@ test('kilitli excel, ayrı onay ve hesapsız doğrulama', async () => {
     const again = await call('POST', '/api/excel', { raw: first.body, type: first.type });
     assert.equal(again.status, 200, JSON.stringify(again.data));
     assert.equal(again.data.earlierCeremony, true);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('mükerrer isim ek sorar, eklenmiş liste çekilir ve doğrulanır', async () => {
+  const roster = require('./roster');
+  const uniqueFile = fs.readFileSync('demo/katilimci-tekil.xlsx');
+  const duplicateFile = fs.readFileSync('demo/katilimci-mukerrer.xlsx');
+  const uniquePeople = roster.settle(await excel.readRosterFile('katilimci-tekil.xlsx', uniqueFile), null);
+  assert.deepEqual(uniquePeople.people.map(person => person.name), ['Ayşe Yılmaz', 'Mehmet Kaya', 'Zeynep Demir']);
+  let duplicateError = null;
+  try { roster.settle(await excel.readRosterFile('katilimci-mukerrer.xlsx', duplicateFile), null); }
+  catch (error) { duplicateError = error; }
+  assert.equal(duplicateError.status, 409);
+  assert.deepEqual(duplicateError.needsDistinction.map(item => item.row), [2, 4]);
+
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sahne-mukerrer-'));
+  const bytes = duplicateFile;
+  const withFirm = excel.xlsxBytes('Katılımcılar', [['İsim', 'Soyisim', 'Şirket'], ['Ayşe', 'Yılmaz', 'Limak']]);
+  const { server } = createApp({
+    root: __dirname,
+    home,
+    users: [
+      userRecord('operator', 'operator', 'Operatör', 'operator-test'),
+      userRecord('onaylayan', 'onaylayan', 'Onaylayan', 'onay-test')
+    ],
+    drand: { fetchImpl: fakeFetch, fetchBeacon: fakeBeacon, attempts: 1, waitMs: 0 }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  let cookie = '';
+  async function call(method, route, options) {
+    const headers = { 'X-Cekilis': '1', ...(cookie ? { Cookie: cookie } : {}) };
+    let body;
+    if (options && options.json) {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(options.json);
+    } else if (options && options.raw) {
+      headers['Content-Type'] = options.type;
+      body = options.raw;
+    }
+    const response = await fetch(base + route, { method, headers, body });
+    const set = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [];
+    for (const item of set) {
+      const pair = item.split(';')[0];
+      if (pair.startsWith('sahneOturum=')) cookie = pair.endsWith('=') ? '' : pair;
+    }
+    const text = await response.text();
+    let data;
+    try { data = JSON.parse(text); } catch { data = text; }
+    return { status: response.status, data };
+  }
+  try {
+    assert.equal((await call('POST', '/api/giris', { json: { username: 'operator', password: 'operator-test' } })).status, 200);
+    const plain = multipart([{ name: 'dosya', filename: 'mukerrer.xlsx', body: bytes }, { name: 'tur', body: 'liste' }]);
+    const denied = await call('POST', '/api/excel', { raw: plain.body, type: plain.type });
+    assert.equal(denied.status, 409, JSON.stringify(denied.data));
+    assert.deepEqual(denied.data.needsDistinction.map(item => item.name), ['Ece Yılmaz', 'Ece Yılmaz']);
+    const same = multipart([
+      { name: 'dosya', filename: 'mukerrer.xlsx', body: bytes },
+      { name: 'tur', body: 'liste' },
+      { name: 'ayirt', body: JSON.stringify([{ row: 2, suffix: 'Limak' }, { row: 4, suffix: 'Limak' }]) }
+    ]);
+    const rejected = await call('POST', '/api/excel', { raw: same.body, type: same.type });
+    assert.equal(rejected.status, 400);
+    assert.match(rejected.data.error, /aynı isim/);
+    assert.equal((await call('GET', '/api/hazirlik')).data.count, 0);
+    const marked = multipart([
+      { name: 'dosya', filename: 'mukerrer.xlsx', body: bytes },
+      { name: 'tur', body: 'liste' },
+      { name: 'ayirt', body: JSON.stringify([{ row: 2, suffix: 'Limak' }, { row: 4, suffix: 'Nova' }]) }
+    ]);
+    const uploaded = await call('POST', '/api/excel', { raw: marked.body, type: marked.type });
+    assert.equal(uploaded.status, 200, JSON.stringify(uploaded.data));
+    assert.equal(JSON.stringify(uploaded.data).includes('company'), false);
+    assert.deepEqual(uploaded.data.people.map(person => person.name).sort(), ['Ece Yılmaz · Limak', 'Ece Yılmaz · Nova', 'Mert Kaya']);
+    const firm = multipart([{ name: 'dosya', filename: 'eski.xlsx', body: withFirm }, { name: 'tur', body: 'liste' }]);
+    const ignored = await call('POST', '/api/excel', { raw: firm.body, type: firm.type });
+    assert.equal(ignored.status, 200, JSON.stringify(ignored.data));
+    assert.equal(ignored.data.people[0].name, 'Ayşe Yılmaz');
+    assert.equal(ignored.data.people[0].company, undefined);
+    const again = await call('POST', '/api/excel', { raw: marked.body, type: marked.type });
+    assert.equal(again.status, 200, JSON.stringify(again.data));
+    const prize = [{ title: 'Çekiliş', prize: 'Ödül', count: 1 }];
+    assert.equal((await call('POST', '/api/onaya-gonder', { json: { prizes: prize } })).status, 200);
+    await call('POST', '/api/cikis', { json: {} });
+    assert.equal((await call('POST', '/api/giris', { json: { username: 'onaylayan', password: 'onay-test' } })).status, 200);
+    assert.equal((await call('POST', '/api/onayla', { json: {} })).status, 200);
+    await call('POST', '/api/cikis', { json: {} });
+    await call('POST', '/api/giris', { json: { username: 'operator', password: 'operator-test' } });
+    const drawn = await call('POST', '/api/cekilis', { json: {} });
+    assert.equal(drawn.status, 200, JSON.stringify(drawn.data));
+    assert.equal(JSON.stringify(drawn.data).includes('"company"'), false);
+    const proof = await call('GET', '/api/sonuc');
+    assert.deepEqual(proof.data.distinctions, [{ row: 2, suffix: 'Limak' }, { row: 4, suffix: 'Nova' }]);
+    const file = multipart([
+      { name: 'excel', filename: 'mukerrer.xlsx', body: bytes },
+      { name: 'sonuc', filename: 'cekilis-sonuc.json', body: Buffer.from(JSON.stringify(proof.data)) }
+    ]);
+    const verified = await call('POST', '/api/dogrula', { raw: file.body, type: file.type });
+    assert.equal(verified.status, 200, JSON.stringify(verified.data));
+    assert.equal(verified.data.ok, true);
+    const stripped = structuredClone(proof.data);
+    delete stripped.distinctions;
+    const broken = multipart([
+      { name: 'excel', filename: 'mukerrer.xlsx', body: bytes },
+      { name: 'sonuc', filename: 'cekilis-sonuc.json', body: Buffer.from(JSON.stringify(stripped)) }
+    ]);
+    assert.equal((await call('POST', '/api/dogrula', { raw: broken.body, type: broken.type })).status, 422);
   } finally {
     await new Promise(resolve => server.close(resolve));
     fs.rmSync(home, { recursive: true, force: true });

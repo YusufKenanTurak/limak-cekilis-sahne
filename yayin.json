@@ -8,11 +8,11 @@
     },
     {
       "name": "draw-session.js",
-      "sha256": "549e5567f6a63ee1f75a8aea8ca104ef83b53fb75b29bd2bcf10ad3c33c78c6f"
+      "sha256": "231f545fd5abbcbba07770a475213a1652f2749f92bc15601143bf79798282cd"
     },
     {
       "name": "excel-list.js",
-      "sha256": "b71247beeb1bd2a8fa719bb8e245f7a1009b5a96630d98ac3214d05a0b5dace4"
+      "sha256": "8725cb61a4e542352fe71e8c7fc45aff355eb1fa14c7ad9c592d43fae1b34703"
     },
     {
       "name": "ledger.js",
@@ -20,11 +20,11 @@
     },
     {
       "name": "public-draw.js",
-      "sha256": "2b28bd6778d9617b3fe301a0f715b3ffefdf42cfe6464f27717c1de6b65ea18e"
+      "sha256": "1933a21cb924d748c9e058aa7aa566119683f4e0eccd884583d1715854b9512f"
     },
     {
       "name": "roster.js",
-      "sha256": "40108f4e573e2d36d7b5b90fe0742b759e65f695b5eecae813d6b78e807b53e9"
+      "sha256": "b87c483abe4802c9316b7c332b553ed27e95c702f22897baf3ac2b2ab451ac4f"
     },
     {
       "name": "server/denetim.js",
@@ -36,7 +36,7 @@
     },
     {
       "name": "server/kanit.js",
-      "sha256": "78af243ba3f6ff105063769b1dda36c72dc19ea62f91406ac7be3de4d7727bfc"
+      "sha256": "76a892b6b646751bc09c9bf01d30a221defbb5b2b8ee66d752e2af9d497bfd3f"
     },
     {
       "name": "server/yayin.js",

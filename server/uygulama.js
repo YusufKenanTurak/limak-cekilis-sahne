@@ -291,8 +291,14 @@ function createApp(options) {
         const parts = formParts(await readBody(req, 9 * 1024 * 1024), req.headers['content-type']);
         const file = parts.find(part => part.name === 'dosya' && part.filename);
         const kind = (parts.find(part => part.name === 'tur') || {}).body;
+        const marks = (parts.find(part => part.name === 'ayirt') || {}).body;
         if (!file) throw fail(400, 'Dosya seçilmedi.');
-        const view = await change(user, 'excel', state => toren.putExcel(state, user, { name: path.basename(file.filename).slice(0, 180), bytes: file.body }, kind && kind.toString('utf8').trim() === 'haric' ? 'haric' : 'liste'));
+        let distinctions = null;
+        if (marks && marks.length) {
+          try { distinctions = JSON.parse(marks.toString('utf8')); }
+          catch { throw fail(400, 'Ayırt edici ek listesi okunamadı.'); }
+        }
+        const view = await change(user, 'excel', state => toren.putExcel(state, user, { name: path.basename(file.filename).slice(0, 180), bytes: file.body }, kind && kind.toString('utf8').trim() === 'haric' ? 'haric' : 'liste', distinctions));
         send(res, 200, view);
         return;
       }
@@ -399,7 +405,9 @@ function createApp(options) {
     handle(req, res).catch(error => {
       if (res.headersSent) return;
       const known = error.status || (/Rastgelelik|Drand|imza|tur/i.test(error.message || '') ? 502 : 500);
-      send(res, known, { error: known === 500 ? 'İstek tamamlanamadı.' : error.message });
+      const body = { error: known === 500 ? 'İstek tamamlanamadı.' : error.message };
+      if (error.needsDistinction) body.needsDistinction = error.needsDistinction;
+      send(res, known, body);
     });
   });
   return { server, identity, store, users };

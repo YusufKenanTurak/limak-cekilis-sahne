@@ -98,7 +98,7 @@ test('başarısız giriş olay kaydına yazılır ve parola yazılmaz', async ()
 });
 
 test('kayıt yazısı hata verse de Excel yüklemesi tamamlanır', async () => {
-  const bytes = excel.xlsxBytes('Katılımcılar', [['İsim', 'Soyisim', 'Şirket'], ['Ayşe', 'Yılmaz', 'Limak']]);
+  const bytes = excel.xlsxBytes('Katılımcılar', [['İsim', 'Soyisim'], ['Ayşe', 'Yılmaz']]);
   const { server } = createApp({
     root: __dirname,
     users: [userRecord('operator', 'operator', 'Operatör', 'operator-test')],
