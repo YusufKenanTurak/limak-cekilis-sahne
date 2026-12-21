@@ -214,6 +214,8 @@ Komut süreç yeniden başlatılmadan geçerlidir. Parola tanımlı değilse `Ka
 
 ## Güncelleme
 
+`npm run build` her `git pull` sonrasında şarttır. Derleme, sahne paketinin (`web\raffle.bundle.js`) son satırına kaynak dosyaların özetini yazar. Süreç her sayfa açılışında bu özeti diskteki kaynakla karşılaştırır; uyuşmazsa giriş sayfası yerine `Sahne dosyası güncel değil · npm run build` uyarısı çıkar ve süreç açılırken günlüğe uyarı yazar. `/api/saglik` yanıtındaki `paketGuncel` alanı da bunu gösterir. Eski paketle açılan sayfa girişte bozulduğu için bu kontrol vardır.
+
 Bu sürüm `sahne_ankara` şemasını ister. Şema yoksa süreç açılmaz ve hangi şemanın eksik olduğunu yazar. Bu yüzden `git pull` sonrasında, süreci yeniden başlatmadan önce şema betiğini bir kez çalıştırın. Betik var olan tabloları silmez; İstanbul kaydı yerinde kalır. Ne yazacağını görmek için önce `node .\scripts\sema-kur.js --yazdir` çalıştırılabilir; bu komut veritabanına bağlanmaz.
 
 ```powershell

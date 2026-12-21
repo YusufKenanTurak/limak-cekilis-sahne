@@ -4,6 +4,7 @@ const { loadUsers } = require('./kullanicilar');
 const { createApp } = require('./uygulama');
 const { openPool, openDbStores } = require('./veritabani');
 const { deploymentEvent } = require('./yayin');
+const { bundleState } = require('./paket');
 
 const root = path.join(__dirname, '..');
 const home = process.env.SAHNE_HOME || path.join(root, 'data');
@@ -19,6 +20,7 @@ async function main() {
       users,
       stores,
       publicPath: process.env.PUBLIC_PATH || '',
+      checkBundle: true,
       retentionDays: Number(process.env.RETENTION_DAYS) || 90
     });
     for (const [id, appStore] of Object.entries(stores)) {
@@ -26,6 +28,7 @@ async function main() {
       try { await appStore.appendAudit([deploymentEvent(identity)]); }
       catch { process.stderr.write('Dağıtım kaydı yazılamadı: ' + id + '\n'); }
     }
+    if (!bundleState(root).current) process.stderr.write('UYARI: web\\raffle.bundle.js kaynakla aynı değil. npm run build çalıştırın; o zamana kadar sahne sayfası açılmaz.\n');
     const port = Number(process.env.PORT || process.env.HTTP_PLATFORM_PORT || 4577);
     const host = process.env.HOST || '127.0.0.1';
     server.listen(port, host, () => {

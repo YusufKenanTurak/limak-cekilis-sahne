@@ -14,6 +14,7 @@ const { appendEvent } = require('./denetim');
 const toren = require('./toren');
 const { cekilisBul } = require('../cekilisler');
 const { readResetSecret, resetMatches } = require('./sifirlama');
+const { bundleState } = require('./paket');
 
 const REPOSITORY = 'https://github.com/YusufKenanTurak/limak-cekilis-sahne';
 
@@ -141,6 +142,7 @@ function createApp(options) {
     return target;
   };
   const now = () => options.now ? options.now() : Date.now();
+  const bundleFresh = () => (options.bundleCheck ? options.bundleCheck() : bundleState(root)).current;
   const baseHref = publicPath ? (publicPath.endsWith('/') ? publicPath : publicPath + '/') : '/';
 
   function routeOf(url) {
@@ -229,7 +231,9 @@ function createApp(options) {
     const route = routeOf(req.url || '/');
     if (method === 'POST' && req.headers['x-cekilis'] !== '1') throw fail(403, 'İstek reddedildi.');
     if (method === 'GET' && (route === '/api/sistem' || route === '/api/saglik')) {
-      send(res, 200, { ok: true, algorithmVersion: identity.algorithmVersion, releaseVersion: identity.releaseVersion, sourceCommit: identity.sourceCommit });
+      const health = { ok: true, algorithmVersion: identity.algorithmVersion, releaseVersion: identity.releaseVersion, sourceCommit: identity.sourceCommit };
+      if (options.checkBundle) health.paketGuncel = bundleFresh();
+      send(res, 200, health);
       return;
     }
     if (method === 'GET' && route === '/api/cekilisler') {
@@ -431,6 +435,16 @@ function createApp(options) {
     if (full !== web && !full.startsWith(web + path.sep)) throw fail(404, 'Dosya yok.');
     if (!fs.existsSync(full) || !fs.statSync(full).isFile()) throw fail(404, 'Dosya yok.');
     const type = TYPES[path.extname(full).toLowerCase()] || 'application/octet-stream';
+    // Sahne paketi kaynakla aynı değilse (npm run build unutulduysa) sayfa bozuk açılmasın.
+    if (type.startsWith('text/html') && relative === 'index.html' && options.checkBundle && !bundleFresh()) {
+      send(res, 503, '<!DOCTYPE html><html lang="tr"><meta charset="utf-8"><title>Sahne güncel değil</title>' +
+        '<body style="font-family:system-ui,sans-serif;background:#0b1d42;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0">' +
+        '<div style="max-width:560px;padding:32px"><h1 style="color:#f2c14e">Sahne dosyası güncel değil</h1>' +
+        '<p>Kaynak kod güncellendi ama sahne paketi yeniden derlenmedi. Sunucuda program klasöründe şunu çalıştırın, sonra sayfayı yenileyin:</p>' +
+        '<pre style="background:#071430;padding:12px;border-radius:8px">npm run build</pre></div></body></html>',
+        { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return;
+    }
     if (type.startsWith('text/html')) {
       const html = fs.readFileSync(full, 'utf8').replaceAll('__PUBLIC_BASE__', baseHref);
       send(res, 200, html, { 'Content-Type': type, 'Cache-Control': 'no-store' });
