@@ -9,6 +9,7 @@ const ledgerLib = require('./ledger');
 globalThis.Buffer ??= Buffer;
 
 const makara = require('./makara');
+const cekilisler = require('./cekilisler');
 const SOURCE = 'kaynak/public-draw.js';
 const STORE = 'limak-raffle-v4';
 const LEDGER = 'limak-raffle-ledger-v1';
@@ -17,11 +18,51 @@ function stageName(prize) {
   if (many && String(prize.title || '').trim()) return String(prize.title).trim();
   return String(prize && (prize.prize || prize.title) || '');
 }
-// Bantta otel hediyesi kuponda yazdığı gibi okunur: "2 Yetişkin · Limak Limra Hotel & Resort · 3 Gece".
-function giftLine(text) {
-  const line = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!/(hotel|resort|otel)/i.test(line) || !/\bgece\b/i.test(line) || /yeti[şs]kin/i.test(line)) return line;
-  return '2 Yetişkin · ' + line;
+// Hediye kartındaki gibi: bantta hediyenin adı, altında beyaz satırda ayrıntısı.
+// "Limak Limra Hotel & Resort · 2 Yetişkin 3 Gece" → ad + "2 Yetişkin 3 Gece".
+// Ayrıntı, " · " ayıracından, sondaki parantezden, "5'li ..." ekinden veya TL tutarından okunur.
+function cardParts(text) {
+  let name = String(text || '').replace(/\s+/g, ' ').trim();
+  let detail = '';
+  const dot = name.indexOf(' · ');
+  if (dot > 0) {
+    detail = name.slice(dot + 3).trim();
+    name = name.slice(0, dot).trim();
+  } else {
+    const paren = name.match(/^(.*\S)\s*(\([^()]+\))$/);
+    const pack = name.match(/^(.*?\S)\s+(\d+['’]l[iı]\s.+)$/);
+    const money = name.match(/^(.*?)\s*(\d{1,3}(?:\.\d{3})+\s*TL|\d+\s*TL)\b\s*(.*)$/i);
+    if (paren) { name = paren[1]; detail = paren[2]; }
+    else if (pack) { name = pack[1]; detail = pack[2]; }
+    else if (money && (money[1] || money[3])) { name = (money[1] + ' ' + money[3]).replace(/\s+/g, ' ').trim(); detail = money[2].replace(/\s+/g, ' '); }
+  }
+  if (/(hotel|resort|otel)/i.test(name) && /\bgece\b/i.test(detail) && !/yeti[şs]kin/i.test(detail)) detail = '2 Yetişkin ' + detail;
+  if (!detail && /^iphone\b/i.test(name)) detail = 'Cep Telefonu';
+  return { name, detail };
+}
+function prizeCount(prize) {
+  if (prize && Array.isArray(prize.slots) && prize.slots.length > 1) return prize.slots.length;
+  return Math.max(1, Number(prize && prize.count) || 1);
+}
+// Hediye ekranının kartı. Aynı çekilişte farklı ürünler varsa adlar yan yana yazılır.
+function giftCard(prize) {
+  const slots = prize && Array.isArray(prize.slots) && prize.slots.length > 1 ? prize.slots : null;
+  if (!slots) return cardParts(prize && (prize.prize || prize.title));
+  const parts = slots.map(cardParts);
+  const same = parts.every(part => part.detail === parts[0].detail);
+  const title = String(prize.title || '').replace(/\s*Çekilişi$/i, '').trim();
+  return { name: parts.map(part => part.name).join(' / '), detail: same && parts[0].detail ? parts[0].detail : title };
+}
+// Çekiliş ekranında bant, sıradaki ürünü gösterir: önce iPhone 17 Pro, sonra iPhone 17 Pro Max.
+function stageCard(prize, opened) {
+  const slots = prize && Array.isArray(prize.slots) && prize.slots.length > 1 ? prize.slots : null;
+  if (!slots) return giftCard(prize);
+  const part = cardParts(slots[Math.min(Math.max(Number(opened) || 0, 0), slots.length - 1)]);
+  return { name: part.name, detail: part.detail || giftCard(prize).detail };
+}
+function kickerText(last, prize, lastLabel) {
+  const count = prizeCount(prize);
+  return (last ? lastLabel || 'BÜYÜK ÖDÜL' : 'SIRADAKİ ÖDÜL') + (count > 1 ? ' · ' + count + ' KAZANAN' : '');
 }
 // Yazı tek satıra sığana kadar küçülür; en küçük boyutta da taşarsa iki satıra iner.
 function bandFontSize(measured, available, max, min) {
@@ -90,16 +131,8 @@ function goldPieces(count) {
 const IDLE_SPEED = 5;
 const DRAW_SPEED = makara.DRAW_SPEED;
 const reelTiming = makara.reelTiming;
-const DEFAULT_PRIZES = [
-  ['Limak Limra Hotel & Resort Çekilişi', 'Limak Limra Hotel & Resort · 3 Gece', 1],
-  ['Limak Arcadia Sport Resort Çekilişi', 'Limak Arcadia Sport Resort · 3 Gece', 1],
-  ['Limak Atlantis Deluxe Hotel Çekilişi', 'Limak Atlantis Deluxe Hotel & Resort · 3 Gece', 1],
-  ['Limak Lara Deluxe Hotel Çekilişi', 'Limak Lara Deluxe Hotel & Resort · 3 Gece', 1],
-  ['Limak Eurasia Luxury Hotel Spa Çekilişi', "Limak Eurasia Luxury Hotel 5'li Spa Paketi", 1],
-  ['Yarım Altın Çekilişi', 'Yarım Altın', 2],
-  ['Boyner Hediye Çeki Çekilişi', 'Boyner 25.000 TL Hediye Çeki', 2],
-  ['iPhone 17 Pro Çekilişi', 'iPhone 17 Pro', 1]
-].map(([title, prize, count]) => ({ title, prize, count, slots: null }));
+// Varsayılan ödüller çekilişe göre cekilisler.js içindedir. Bu ad İstanbul listesidir.
+const DEFAULT_PRIZES = cekilisler.varsayilanOduller('istanbul');
 const CLAP_COUNT = 4;
 function nextClap(roll) {
   const value = Number(roll);
@@ -186,7 +219,8 @@ function boot() {
   const $ = id => document.getElementById(id);
   let people = [];
   let excluded = [];
-  let prizes = DEFAULT_PRIZES.map(prize => ({ ...prize }));
+  let cekilis = cekilisler.CEKILISLER[0];
+  let prizes = cekilisler.varsayilanOduller(cekilis.id);
   let nextId = 1;
   let session = null;
   let ledger = [];
@@ -265,6 +299,45 @@ function boot() {
     fitBand($('prName'));
     fitBand($('prize'));
   }
+  function paintCard(nameEl, detailEl, card) {
+    nameEl.textContent = card.name;
+    detailEl.textContent = card.detail;
+    detailEl.hidden = !card.detail;
+    fitBand(nameEl);
+  }
+  // Seçilen çekiliş her ekranda yazar; yanlış çekilişte işlem yapılmasın.
+  function paintDraw() {
+    const ad = cekilis.ad.toLocaleUpperCase('tr-TR');
+    $('drawBadge').textContent = ad + ' ÇEKİLİŞİ';
+    $('stageBrand').textContent = 'LİMAK ONE · ' + ad;
+    $('sumTitle').textContent = 'Tüm kazananlar · ' + cekilis.ad;
+    document.title = 'Limak One · ' + cekilis.ad + ' çekilişi';
+  }
+  function renderDrawChoice(allowed) {
+    const box = $('drawChoice');
+    const list = cekilisler.CEKILISLER.filter(item => !allowed || allowed.includes(item.id));
+    const picked = (box.querySelector('input:checked') || {}).value;
+    box.replaceChildren();
+    list.forEach(item => {
+      const defaults = cekilisler.varsayilanOduller(item.id);
+      const label = document.createElement('label');
+      label.className = 'cks';
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'cekilis';
+      input.value = item.id;
+      input.checked = picked === item.id || list.length === 1;
+      const name = document.createElement('span'); name.className = 'ad'; name.textContent = item.ad.toLocaleUpperCase('tr-TR');
+      const kind = document.createElement('span'); kind.className = 'tur'; kind.textContent = 'ÇEKİLİŞİ';
+      const note = document.createElement('span'); note.className = 'oz';
+      note.textContent = defaults.length + ' çekiliş · ' + defaults.reduce((sum, prize) => sum + prizeCount(prize), 0) + ' hediye';
+      input.onchange = () => { $('loginMsg').textContent = ''; };
+      label.append(input, name, kind, note);
+      box.appendChild(label);
+    });
+    $('drawAsk').hidden = list.length < 2;
+    box.hidden = list.length < 2;
+  }
   function pool() { return roster.eligible(people, excluded); }
   function winnerTotal() {
     return prizes.reduce((sum, prize) => sum + (prize.slots ? prize.slots.length : Number(prize.count) || 0), 0);
@@ -327,6 +400,12 @@ function boot() {
   function applyState(state) {
     durum = state;
     role = state.role || role;
+    const chosen = state.cekilis && cekilisler.cekilisBul(state.cekilis);
+    if (chosen && chosen.id !== cekilis.id) {
+      cekilis = chosen;
+      prizes = cekilisler.varsayilanOduller(cekilis.id);
+    }
+    paintDraw();
     if (Array.isArray(state.people)) people = state.people.map((person, index) => ({ id: person.id || index + 1, ...person }));
     if (Array.isArray(state.excluded)) excluded = state.excluded;
     if (Array.isArray(state.prizes) && state.prizes.length) prizes = state.prizes;
@@ -614,7 +693,7 @@ function boot() {
     });
   }
   const HOTELS = [[/eurasia/, 'limak-eurasia-luxury-spa'], [/thermal|termal/, 'limak-thermal-boutique-hotel'], [/skopje|üsküp/, 'limak-skopje-luxury'], [/cyprus|kıbrıs/, 'limak-cyprus'], [/limra/, 'limak-limra'], [/arcadia/, 'limak-arcadia'], [/atlantis/, 'limak-atlantis-deluxe-hotel-resort'], [/\blara\b/, 'limak-lara']];
-  const STILLS = [[/iphone\s*17\s*pro/, '01-iphone-17-pro.svg'], [/ipad|tablet/, '02-ipad.svg'], [/airpods/, '03-airpods.png'], [/kahve|philips/, '04-kahve.png'], [/macbook|laptop|bilgisayar/, '05-macbook.png'], [/kulakl/, '06-kulaklik.png'], [/masaj|spa/, '07-spa.jpg'], [/otel|konaklama|ambassador/, '08-otel.jpg'], [/playstation|ps5/, '09-ps5.png'], [/boyner/, '12-boyner.jpg'], [/çek|cek|alışveriş/, '10-cek.svg'], [/altın|altin/, '11-yarim-altin.png']];
+  const STILLS = [[/iphone\s*17\s*pro/, '01-iphone-17-pro.svg'], [/ipad|tablet/, '02-ipad.svg'], [/airpods/, '03-airpods.png'], [/kahve|philips/, '04-kahve.png'], [/macbook|laptop|bilgisayar/, '05-macbook.png'], [/kulakl/, '06-kulaklik.png'], [/masaj|spa/, '07-spa.jpg'], [/otel|konaklama|ambassador/, '08-otel.jpg'], [/playstation|ps5/, '09-ps5.png'], [/televizyon|\btv\b|qned/, '13-televizyon.svg'], [/boyner/, '12-boyner.jpg'], [/çek|cek|alışveriş/, '10-cek.svg'], [/altın|altin/, '11-yarim-altin.png']];
   function stillPath(name) {
     const hotel = HOTELS.find(([pattern]) => pattern.test(name));
     if (hotel) return 'odul-gorselleri/oteller/' + hotel[1] + '.jpg';
@@ -691,19 +770,26 @@ function boot() {
   function kindLabel(prize) {
     const name = String(prize || '');
     if (/spa/i.test(name)) return 'SPA';
+    if (/masaj/i.test(name)) return 'MASAJ';
+    const nights = name.match(/(\d+)\s*gece/i);
+    if (nights) return nights[1] + ' GECE';
     if (/gece|hotel|resort/i.test(name)) return '3 GECE';
+    if (/televizyon|\btv\b/i.test(name)) return 'TV';
+    if (/iphone|telefon/i.test(name)) return 'TELEFON';
     if (/alt[ıi]n/i.test(name)) return 'ALTIN';
     return 'HEDİYE';
   }
   function shortLabel(prize) {
     const name = String(prize || '');
+    if (/iphone\s*17\s*pro\s*max/i.test(name)) return 'iPhone 17 Pro Max';
     if (/iphone\s*17\s*pro/i.test(name)) return 'iPhone 17 Pro';
-    if (/boyner/i.test(name)) return 'Boyner 25.000 TL';
+    if (/boyner/i.test(name)) return 'Boyner ' + (cardParts(name).detail || 'Hediye Çeki');
     if (/spa/i.test(name)) return "5'li Spa Paketi";
     const hotel = name.match(/^Limak\s+(\S+)\s.*(Hotel|Resort)/i);
     if (hotel) return hotel[1] + ' Otel';
-    const words = name.split(/\s+/);
-    return words.length > 2 ? words.slice(0, 2).join(' ') : name;
+    const base = cardParts(name).name;
+    const words = base.split(/\s+/);
+    return words.length > 2 ? words.slice(0, 2).join(' ') : base;
   }
   function prizeDone(index) {
     return !!(session && session.results[index] && session.results[index].winners.length && (opened[index] || 0) >= session.results[index].winners.length);
@@ -885,8 +971,11 @@ function boot() {
     panel.style.removeProperty('--ar');
     panel.style.removeProperty('--bg');
     const last = index === list.length - 1;
-    $('prKicker').textContent = media.kind === 'apple' ? (last ? 'Büyük ödül' : 'Sıradaki ödül') : (last ? 'BÜYÜK ÖDÜL' : 'SIRADAKİ ÖDÜL');
-    $('prName').textContent = giftLine(stageName(prize));
+    $('prKicker').textContent = kickerText(last, prize, cekilis.sonEtiket);
+    $('prName').textContent = giftCard(prize).name;
+    $('prDetail').textContent = giftCard(prize).detail;
+    $('prDetail').hidden = !giftCard(prize).detail;
+    $('prNote').textContent = cekilisler.hediyeNotu(cekilis.id, (prize.slots || [prize.prize]).join(' '));
     const obj = $('prObj');
     obj.replaceChildren();
     const shine = $('prShine');
@@ -900,9 +989,8 @@ function boot() {
         panel.classList.remove('appleMode', 'filmMode', 'vfade');
         panel.style.removeProperty('--ar');
         panel.style.removeProperty('--bg');
-        $('prKicker').textContent = last ? 'BÜYÜK ÖDÜL' : 'SIRADAKİ ÖDÜL';
-        $('prName').textContent = giftLine(stageName(prize));
-        fitBand($('prName'));
+        $('prKicker').textContent = kickerText(last, prize, cekilis.sonEtiket);
+        paintCard($('prName'), $('prDetail'), giftCard(prize));
         obj.replaceChildren();
         const fallback = stillMedia(String(prize.prize || '').toLocaleLowerCase('tr-TR'));
         if (fallback.kind === 'photo') panel.classList.add('photoMode');
@@ -1181,8 +1269,7 @@ function boot() {
   function showPrize() {
     const prize = session ? session.results[cur] : prizes[cur];
     $('title').textContent = prize.title;
-    $('prize').textContent = prize.slots ? prize.slots.map(giftLine).join(' · ') : giftLine(prize.prize);
-    fitBand($('prize'));
+    paintCard($('prize'), $('prizeDetail'), stageCard(prize, opened[cur]));
     $('winners').replaceChildren();
     if (session) shown(cur).forEach((winner, index) => addCard(winner, index + 1, prize.winners.length > 1));
     proof();
@@ -1310,8 +1397,12 @@ function boot() {
   async function ensureSession() {
     if (session) return;
     const state = await api('/api/cekilis', { method: 'POST', body: '{}' });
+    // Sunucu yeni kayıtta ilk ödülü gösterir. Görevli başka bir ödülü açtıysa o ödülde kalınır;
+    // kazananlar tur değerinden gelir, açılış sırası sonucu değiştirmez.
+    const chosen = cur;
     applyState(state);
     if (!session) throw Error('Çekiliş kaydı oluşmadı.');
+    if (chosen >= 0 && chosen < session.results.length) cur = chosen;
     names = session.pool.map(labelOf);
     if (!opened.length) opened = session.results.map(() => 0);
     showPrize();
@@ -1471,7 +1562,7 @@ function boot() {
     if (!session) return;
     const rows = [['Çekiliş', 'Ödül', 'İsim']];
     session.results.forEach(prize => prize.winners.forEach(winner => rows.push([prize.title, winner.prize, winner.name])));
-    download('kazananlar.xlsx', excel.xlsxBytes('Kazananlar', rows), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    download('kazananlar-' + cekilis.id + '.xlsx', excel.xlsxBytes('Kazananlar', rows), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   };
   $('clearpeople').onclick = async () => {
     if (!people.length || !confirm('Yüklü dosya kaldırılacak. Çekiliş yapılmışsa kayıt durur.')) return;
@@ -1488,7 +1579,7 @@ function boot() {
     renderPrep();
   };
   $('addPrize').onclick = () => { prizes.push({ title: 'Yeni çekiliş', prize: 'Yeni ödül', count: 1, slots: null }); renderPrep(); };
-  $('resetPrizes').onclick = () => { if (locked()) return; prizes = DEFAULT_PRIZES.map(prize => ({ ...prize })); renderPrep(); };
+  $('resetPrizes').onclick = () => { if (locked()) return; prizes = cekilisler.varsayilanOduller(cekilis.id); renderPrep(); };
   $('clearResults').onclick = () => { $('startNote').textContent = 'Çekiliş kaydı sunucuda durur. Kişi listesi tarayıcıya yazılmaz.'; };
   $('tostage').onclick = () => {
     holdWake();
@@ -1526,7 +1617,7 @@ function boot() {
     if (!session) return;
     try {
       const proofFile = await api('/api/sonuc');
-      download('cekilis-sonuc.json', new TextEncoder().encode(JSON.stringify(proofFile, null, 2)), 'application/json');
+      download('cekilis-sonuc-' + cekilis.id + '.json', new TextEncoder().encode(JSON.stringify(proofFile, null, 2)), 'application/json');
     } catch (error) {
       const note = error.message || 'Sonuç dosyası indirilemedi.';
       if (!$('sum').hidden) $('auditMsg').textContent = note;
@@ -1578,8 +1669,10 @@ function boot() {
   $('loginForm').onsubmit = async event => {
     event.preventDefault();
     $('loginMsg').textContent = '';
+    const picked = document.querySelector('#drawChoice input[name="cekilis"]:checked');
+    if (!picked) { $('loginMsg').textContent = 'Önce hangi çekilişin yapılacağını seçin.'; return; }
     try {
-      applyState(await api('/api/giris', { method: 'POST', body: JSON.stringify({ username: $('user').value, password: $('pass').value }) }));
+      applyState(await api('/api/giris', { method: 'POST', body: JSON.stringify({ cekilis: picked.value, username: $('user').value, password: $('pass').value }) }));
       $('login').hidden = true;
       $('prep').hidden = false;
       $('pass').value = '';
@@ -1618,6 +1711,14 @@ function boot() {
       if (session && (before !== (state.opened || []).join(',') || beforeCur !== state.cur)) showPrize();
     }).catch(() => {});
   }, 2000);
+  $('switchDraw').onclick = async () => {
+    if (!confirm('Oturum kapanacak. Giriş ekranında diğer çekilişi seçip yeniden girin.')) return;
+    try { await api('/api/cikis', { method: 'POST', body: '{}' }); } catch { /* Çıkış yine de ekranı kapatır. */ }
+    location.reload();
+  };
+  renderDrawChoice(null);
+  api('/api/cekilisler').then(list => renderDrawChoice((list.cekilisler || []).map(item => item.id))).catch(() => {});
+  paintDraw();
   hangOrnaments();
   prepareClaps();
   prepareBeds();
@@ -1631,4 +1732,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName, giftLine, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };

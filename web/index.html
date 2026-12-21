@@ -203,13 +203,36 @@
   .bant .p.iki { white-space:normal; text-wrap:balance; }
   .sahneBant { margin:1.2vh -4vw 0; padding:1.3vh 6vw 1.5vh; }
   .sahneBant .p { font-size:5.2vh; }
-  .pr .top.bant { top:9vh; padding:1.5vh 6vw 1.9vh; }
-  .pr .top.bant .k, .pr.appleMode .top.bant .k { font-size:2vh; letter-spacing:.42em; color:rgba(11,29,66,.78); font-weight:800; font-family:"Segoe UI",system-ui,sans-serif; }
-  .pr .top.bant .p, .pr.appleMode .top.bant .p { font-size:6.4vh; margin-top:.5vh; letter-spacing:.01em; font-weight:800; color:#0b1d42; text-shadow:0 1px 0 rgba(255,248,220,.6); font-family:"Segoe UI",system-ui,sans-serif; }
-  .pr.photoMode .stagep { margin-top:9vh; height:50vmin; width:77vmin; }
-  .pr .stagep { margin-top:10vh; }
-  .pr.filmMode .stagep { margin-top:16vh; height:min(56vh, calc(84vw * 9 / 16)); }
-  .pr.appleMode .stagep { margin-top:20vh; height:min(58vh, calc(88vw / (var(--a)))); }
+  .pr .top, .pr.appleMode .top { top:9vh; padding:0; }
+  .pr .top .bant { padding:1.5vh 6vw 1.9vh; }
+  .pr .top .bant .k, .pr.appleMode .top .bant .k { font-size:2vh; letter-spacing:.42em; color:rgba(11,29,66,.78); font-weight:800; font-family:"Segoe UI",system-ui,sans-serif; }
+  .pr .top .bant .p, .pr.appleMode .top .bant .p { font-size:6.4vh; margin-top:.5vh; letter-spacing:.01em; font-weight:800; color:#0b1d42; text-shadow:0 1px 0 rgba(255,248,220,.6); font-family:"Segoe UI",system-ui,sans-serif; }
+  .pr.photoMode .stagep { margin-top:14vh; height:44vmin; width:68vmin; }
+  .pr .stagep { margin-top:16vh; height:50vmin; width:76vmin; }
+  .pr.filmMode .stagep { margin-top:18vh; height:min(54vh, calc(84vw * 9 / 16)); }
+  .pr.appleMode .stagep { margin-top:22vh; height:min(54vh, calc(88vw / (var(--a)))); }
+  /* Kartın beyaz satırı ve alt köşe notu. */
+  .dty { position:relative; z-index:4; text-align:center; color:#fff; font-weight:600; letter-spacing:.01em; text-shadow:0 2px 14px rgba(0,0,0,.65); }
+  .pr .top .dty { margin-top:1.4vh; font-size:4.2vh; font-family:"Segoe UI",system-ui,sans-serif; }
+  .pr.appleMode .top .dty { color:#1d1d1f; text-shadow:none; }
+  .sahneDty { margin-top:1vh; font-size:3vh; }
+  .prNot { position:absolute; left:3vw; bottom:4.5vh; z-index:5; max-width:27vw; font-size:1.75vh; line-height:1.4; color:rgba(255,255,255,.88); text-align:left; text-shadow:0 1px 8px rgba(0,0,0,.6); }
+  .prNot:empty { display:none; }
+  .pr.appleMode .prNot { color:#3a3a3c; text-shadow:none; }
+  /* Girişte çekiliş seçimi. */
+  .secimSoru { margin-top:4px; font-size:13px; letter-spacing:.18em; color:#f2c14e; font-weight:800; text-transform:uppercase; }
+  .secim { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .cks { position:relative; display:flex; flex-direction:column; align-items:center; gap:2px; padding:16px 10px 13px; border-radius:14px; cursor:pointer; text-align:center; background:rgba(255,255,255,.05); border:2px solid rgba(255,255,255,.18); transition:border-color .15s, background .15s; }
+  .cks input { position:absolute; opacity:0; pointer-events:none; }
+  .cks .ad { font-size:22px; font-weight:800; letter-spacing:.08em; }
+  .cks .tur { font-size:11px; letter-spacing:.3em; color:#c8d6f0; font-weight:700; }
+  .cks .oz { margin-top:6px; font-size:12px; color:#8fa3c9; }
+  .cks:hover { border-color:rgba(242,193,78,.6); }
+  .cks:has(input:checked), .cks:has(input:checked):hover { border-color:#f2c14e; background:linear-gradient(180deg, rgba(242,193,78,.32), rgba(242,193,78,.12)); box-shadow:0 0 0 1px #f2c14e, 0 0 26px rgba(242,193,78,.35); }
+  .cks:has(input:checked)::after { content:"✓"; position:absolute; top:7px; right:9px; width:20px; height:20px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:900; color:#071430; background:#f2c14e; }
+  .cks:has(input:checked) .ad { color:#ffe39a; }
+  .cks:has(input:focus-visible) { outline:2px solid #fff; outline-offset:2px; }
+  .rozet { display:inline-block; vertical-align:middle; margin-left:10px; padding:5px 12px; border-radius:99px; font-size:13px; letter-spacing:.16em; font-weight:800; color:#071430; background:linear-gradient(180deg,#ffe39a,#f2c14e); }
   /* Tavandan sarkan yılbaşı süsleri. */
   .susler { position:absolute; left:0; right:0; top:0; height:0; z-index:3; pointer-events:none; }
   .wrap > .susler { z-index:1; }
@@ -229,9 +252,10 @@
   <div class="susler" data-mode="sahne" aria-hidden="true"></div>
   <div class="stage">
     <header>
-      <div class="brand">LİMAK ONE</div>
+      <div class="brand" id="stageBrand">LİMAK ONE</div>
       <h1 class="gizli" id="title"></h1>
       <div class="bant sahneBant"><div class="p" id="prize" data-max="5.2" data-min="2.6"></div></div>
+      <div class="dty sahneDty" id="prizeDetail" hidden></div>
       <div class="sub" id="sub"></div>
     </header>
     <div class="center">
@@ -255,7 +279,7 @@
   </div>
   <div class="sum" id="sum" hidden>
     <div class="brand">LİMAK ONE</div>
-    <h2>Tüm kazananlar</h2>
+    <h2 id="sumTitle">Tüm kazananlar</h2>
     <div class="sumgrid" id="sumgrid"></div>
     <div class="btns">
       <button class="tbtn" id="sumclose" type="button">Sahneye dön</button>
@@ -267,7 +291,8 @@
   </div>
   <div class="pr intro" id="pr" hidden>
     <div class="susler" data-mode="hediye" aria-hidden="true"></div>
-    <div class="top bant"><div class="k" id="prKicker"></div><div class="p" id="prName" data-max="6.4" data-min="3"></div></div>
+    <div class="top"><div class="bant"><div class="k" id="prKicker"></div><div class="p" id="prName" data-max="6.4" data-min="3"></div></div><div class="dty" id="prDetail" hidden></div></div>
+    <div class="prNot" id="prNote"></div>
     <div class="stagep"><div class="spin"><div class="obj" id="prObj"></div><div class="shine" id="prShine"></div></div><div class="floor"></div></div>
     <div class="prBtns">
       <button class="prBack" id="prBack" type="button">Başka ödül seç</button>
@@ -285,6 +310,8 @@
     <div class="brand">LİMAK ONE · SAHNE</div>
     <h2>Görevli girişi</h2>
     <p class="muted">İzleyici ve görevliler kendi hesaplarıyla girer. Sonucu denetlemek hesap istemez.</p>
+    <div class="secimSoru" id="drawAsk">Hangi çekiliş yapılacak?</div>
+    <div class="secim" id="drawChoice" role="radiogroup" aria-label="Çekiliş"></div>
     <input id="user" name="username" autocomplete="username" placeholder="Kullanıcı adı">
     <input id="pass" name="password" type="password" autocomplete="current-password" placeholder="Parola">
     <button class="go" type="submit">Giriş</button>
@@ -300,10 +327,11 @@
   <div class="top">
     <div>
       <div class="brand">LİMAK ONE · YILBAŞI GECESİ</div>
-      <h2>Çekiliş hazırlığı</h2>
+      <h2>Çekiliş hazırlığı <span class="rozet" id="drawBadge"></span></h2>
       <div class="muted" id="roleNote"></div>
     </div>
     <div class="btns">
+      <button class="b" id="switchDraw" type="button">Çekilişi değiştir</button>
       <button class="b" id="logout" type="button">Çıkış</button>
       <a class="b" href="kanit.html">Kaynak kod</a>
       <a class="b" href="dogrula.html">Doğrulama</a>
@@ -360,6 +388,6 @@
   </div>
 </div>
 <div class="toast" id="toast" hidden><span id="toastText"></span><button class="b" id="toastBtn" type="button">Geri al</button></div>
-<script src="raffle.bundle.js?v=27"></script>
+<script src="raffle.bundle.js?v=28"></script>
 </body>
 </html>

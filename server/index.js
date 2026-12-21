@@ -2,7 +2,7 @@
 const path = require('path');
 const { loadUsers } = require('./kullanicilar');
 const { createApp } = require('./uygulama');
-const { openPool, openDbStore } = require('./veritabani');
+const { openPool, openDbStores } = require('./veritabani');
 const { deploymentEvent } = require('./yayin');
 
 const root = path.join(__dirname, '..');
@@ -12,23 +12,24 @@ async function main() {
   const pool = openPool(home);
   try {
     const users = await loadUsers(pool);
-    const store = await openDbStore(pool, Number(process.env.RETENTION_DAYS) || 90);
-    const { server, identity, store: appStore } = createApp({
+    const stores = await openDbStores(pool, Number(process.env.RETENTION_DAYS) || 90);
+    const { server, identity } = createApp({
       root,
       home,
       users,
-      store,
+      stores,
       publicPath: process.env.PUBLIC_PATH || '',
       retentionDays: Number(process.env.RETENTION_DAYS) || 90
     });
-    if (appStore.appendAudit) {
+    for (const [id, appStore] of Object.entries(stores)) {
+      if (!appStore.appendAudit) continue;
       try { await appStore.appendAudit([deploymentEvent(identity)]); }
-      catch { process.stderr.write('Dağıtım kaydı yazılamadı.\n'); }
+      catch { process.stderr.write('Dağıtım kaydı yazılamadı: ' + id + '\n'); }
     }
     const port = Number(process.env.PORT || process.env.HTTP_PLATFORM_PORT || 4577);
     const host = process.env.HOST || '127.0.0.1';
     server.listen(port, host, () => {
-      process.stdout.write(identity.algorithmVersion + ' ' + identity.releaseVersion + ' ' + host + ':' + port + '\n');
+      process.stdout.write(identity.algorithmVersion + ' ' + identity.releaseVersion + ' ' + host + ':' + port + ' · çekilişler: ' + Object.entries(stores).map(([id, item]) => id + '=' + item.schema).join(', ') + '\n');
     });
   } catch (error) {
     await pool.end().catch(() => {});

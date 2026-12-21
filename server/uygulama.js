@@ -12,6 +12,7 @@ const { verifyPackage } = require('./kanit');
 const { SOURCE_FILES } = require('./yayin');
 const { appendEvent } = require('./denetim');
 const toren = require('./toren');
+const { cekilisBul } = require('../cekilisler');
 
 const REPOSITORY = 'https://github.com/YusufKenanTurak/limak-cekilis-sahne';
 
@@ -112,16 +113,31 @@ function createApp(options) {
   const root = options.root;
   const identity = readIdentity(root);
   const publicPath = options.publicPath || '';
-  const store = options.store || memoryStore(options.retentionDays || 90);
+  // Her çekilişin ayrı kaydı vardır. Tek kayıt verilirse (eski kurulum ve testler) o tek çekiliş İstanbul'dur.
+  const stores = options.stores || { istanbul: options.store || memoryStore(options.retentionDays || 90) };
+  const drawIds = Object.keys(stores);
+  if (!drawIds.length) throw Error('En az bir çekiliş kaydı gerekir.');
+  const store = stores[drawIds[0]];
+  const only = drawIds.length === 1 ? drawIds[0] : null;
+  const drawInfo = id => {
+    const found = cekilisBul(id);
+    return { id, ad: found ? found.ad : id };
+  };
   const users = new Map(options.users.map(user => [user.username, user]));
   const sessions = new Map();
   const failures = new Map();
   const dummy = hashPassword('olcu-parolasi');
-  let queue = Promise.resolve();
-  const locked = work => {
-    const run = queue.then(work, work);
-    queue = run.then(() => {}, () => {});
+  // Her çekilişin kendi sırası vardır; bir çekilişteki yazı diğerini beklemez.
+  const queues = new Map(drawIds.map(id => [id, Promise.resolve()]));
+  const locked = (id, work) => {
+    const run = queues.get(id).then(work, work);
+    queues.set(id, run.then(() => {}, () => {}));
     return run;
+  };
+  const storeOf = user => {
+    const target = stores[user && user.cekilis];
+    if (!target) throw fail(401, 'Oturumun çekilişi yok. Yeniden giriş yapın.');
+    return target;
   };
   const now = () => options.now ? options.now() : Date.now();
   const baseHref = publicPath ? (publicPath.endsWith('/') ? publicPath : publicPath + '/') : '/';
@@ -167,8 +183,13 @@ function createApp(options) {
     return session;
   }
 
+  function withDraw(user, view) {
+    return { ...view, cekilis: user.cekilis, cekilisAd: drawInfo(user.cekilis).ad, cekilisler: drawIds.map(drawInfo) };
+  }
+
   async function change(user, action, work) {
-    return locked(async () => {
+    const store = storeOf(user);
+    return locked(user.cekilis, async () => {
       let state = toren.sweep(store.read(), now());
       const before = state.ceremony && state.ceremony.denetim ? state.ceremony.denetim.length : 0;
       state = await work(state);
@@ -180,21 +201,23 @@ function createApp(options) {
       }
       try { await store.write(state); }
       catch { process.stderr.write('Kayıt yazılamadı.\n'); }
-      return await toren.view(user, state, identity);
+      return withDraw(user, await toren.view(user, state, identity));
     });
   }
 
   function load(user) {
-    return locked(async () => {
+    const store = storeOf(user);
+    return locked(user.cekilis, async () => {
       const state = toren.sweep(store.read(), now());
       try { await store.write(state); }
       catch { process.stderr.write('Kayıt yazılamadı.\n'); }
-      return await toren.view(user, state, identity);
+      return withDraw(user, await toren.view(user, state, identity));
     });
   }
 
-  async function noteLogin(tur, govde) {
-    if (!store.appendAudit) return;
+  async function noteLogin(cekilis, tur, govde) {
+    const store = stores[cekilis];
+    if (!store || !store.appendAudit) return;
     const event = appendEvent([], tur, govde, now())[0];
     try { await store.appendAudit([event]); }
     catch { process.stderr.write('Giriş kaydı yazılamadı.\n'); }
@@ -208,6 +231,10 @@ function createApp(options) {
       send(res, 200, { ok: true, algorithmVersion: identity.algorithmVersion, releaseVersion: identity.releaseVersion, sourceCommit: identity.sourceCommit });
       return;
     }
+    if (method === 'GET' && route === '/api/cekilisler') {
+      send(res, 200, { cekilisler: drawIds.map(drawInfo), secimGerekli: !only });
+      return;
+    }
     if (method === 'GET' && route === '/api/kaynak') {
       send(res, 200, sourceManifest(root, identity));
       return;
@@ -218,11 +245,13 @@ function createApp(options) {
     }
     if (method === 'POST' && route === '/api/giris') {
       const body = JSON.parse((await readBody(req, 20000)).toString('utf8') || '{}');
+      const cekilis = only || (drawIds.includes(String(body.cekilis || '')) ? String(body.cekilis) : '');
+      if (!cekilis) throw fail(400, 'Önce hangi çekilişin yapılacağını seçin.');
       const username = normalizeUsername(body.username);
       const password = String(body.password || '').replace(/^[\s\uFEFF]+|[\s\uFEFF]+$/g, '');
       const limited = failures.get(username) || { count: 0, until: 0 };
       if (limited.until > now()) {
-        await noteLogin('giris_red', { kullanici: String(username || '').slice(0, 80), neden: 'kilit', deneme: limited.count });
+        await noteLogin(cekilis, 'giris_red', { kullanici: String(username || '').slice(0, 80), neden: 'kilit', deneme: limited.count, cekilis });
         throw fail(429, 'Çok fazla deneme. Bir süre sonra yeniden deneyin.');
       }
       const user = users.get(username);
@@ -232,13 +261,13 @@ function createApp(options) {
         limited.count += 1;
         if (limited.count >= 8) limited.until = now() + 15 * 60 * 1000;
         failures.set(username, limited);
-        await noteLogin('giris_red', { kullanici: String(username || '').slice(0, 80), neden: user ? 'parola' : 'yok', deneme: limited.count });
+        await noteLogin(cekilis, 'giris_red', { kullanici: String(username || '').slice(0, 80), neden: user ? 'parola' : 'yok', deneme: limited.count, cekilis });
         throw fail(401, 'Giriş yapılamadı.');
       }
       failures.delete(username);
-      await noteLogin('giris', { kullanici: user.username, rol: user.role });
+      await noteLogin(cekilis, 'giris', { kullanici: user.username, rol: user.role, cekilis });
       const id = crypto.randomBytes(24).toString('hex');
-      sessions.set(id, { username: user.username, role: user.role, display: user.display, expires: now() + 8 * 60 * 60 * 1000 });
+      sessions.set(id, { username: user.username, role: user.role, display: user.display, cekilis, expires: now() + 8 * 60 * 60 * 1000 });
       const view = await load(sessions.get(id));
       send(res, 200, view, { 'Set-Cookie': cookie(req, id, 8 * 60 * 60) });
       return;
@@ -276,15 +305,17 @@ function createApp(options) {
       }
       if (method === 'GET' && route === '/api/sonuc') {
         if (!['yonetici', 'operator', 'onaylayan', 'denetci'].includes(user.role)) throw fail(403, 'Sonuç dosyası bu hesaba açık değil.');
-        const state = await locked(async () => toren.sweep(store.read(), now()));
+        const store = storeOf(user);
+        const state = await locked(user.cekilis, async () => toren.sweep(store.read(), now()));
         if (!state.ceremony || !state.ceremony.proof || state.ceremony.purgedAt) throw fail(410, 'Kayıt sunucuda artık yok. Elinizdeki sonuç dosyasını ve Drive’daki Excel’i kendi bilgisayarınızda doğrulayın.');
         send(res, 200, state.ceremony.proof);
         return;
       }
       if (method === 'GET' && route === '/api/erisim') {
         if (user.role !== 'yonetici') throw fail(403, 'Erişim kaydı yalnız yöneticiye açık.');
-        const state = await locked(async () => store.read());
-        send(res, 200, { retentionDays: state.retentionDays, access: state.access });
+        const store = storeOf(user);
+        const state = await locked(user.cekilis, async () => store.read());
+        send(res, 200, { cekilis: user.cekilis, retentionDays: state.retentionDays, access: state.access });
         return;
       }
       if (method === 'POST' && route === '/api/excel') {
@@ -328,7 +359,7 @@ function createApp(options) {
         return;
       }
       if (method === 'POST' && route === '/api/cekilis') {
-        send(res, 200, await change(user, 'cekilis', state => toren.draw(state, user, round => verifiedRound(round, options.drand), identity)));
+        send(res, 200, await change(user, 'cekilis', state => toren.draw(state, user, round => verifiedRound(round, options.drand), identity, { cekilis: drawInfo(user.cekilis) })));
         return;
       }
       if (method === 'POST' && route === '/api/ilerleme') {
@@ -410,7 +441,7 @@ function createApp(options) {
       send(res, known, body);
     });
   });
-  return { server, identity, store, users };
+  return { server, identity, store, stores, users };
 }
 
 module.exports = { createApp, formParts };

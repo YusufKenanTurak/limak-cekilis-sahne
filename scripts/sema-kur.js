@@ -1,6 +1,7 @@
 'use strict';
 const { Client } = require('pg');
-const { SCHEMA, APP_USER } = require('../server/sema');
+const { SCHEMA, APP_USER, DRAW_SCHEMAS } = require('../server/sema');
+const { CEKILISLER } = require('../cekilisler');
 
 function ident(value) {
   if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(value)) throw Error('Veritabanı adı geçersiz.');
@@ -45,85 +46,114 @@ async function ensureDatabase(adminUser, adminPassword, database) {
   }
 }
 
+// Görevli hesapları yalnız ana şemada durur.
+function userTableStatements(schema) {
+  return [
+    'CREATE TABLE IF NOT EXISTS ' + schema + '.kullanici (' +
+    'kullanici_adi text PRIMARY KEY, ' +
+    'rol text NOT NULL, ' +
+    'ad text NOT NULL, ' +
+    'parola_ozeti text NOT NULL, ' +
+    'parola_tuzu text NOT NULL)'
+  ];
+}
+
+// Her çekilişin kendi tabloları. Var olan tabloyu silmez, eksikse tamamlar.
+function drawTableStatements(schema) {
+  return [
+    'CREATE SCHEMA IF NOT EXISTS ' + schema,
+    'CREATE TABLE IF NOT EXISTS ' + schema + '.kayit (' +
+    'id integer PRIMARY KEY CHECK (id = 1), ' +
+    'durum jsonb NOT NULL, ' +
+    'guncellendi timestamptz NOT NULL DEFAULT now())',
+    'CREATE TABLE IF NOT EXISTS ' + schema + '.olay (' +
+    'id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ' +
+    'zaman timestamptz NOT NULL DEFAULT now(), ' +
+    'tur text NOT NULL, ' +
+    'ozet text NOT NULL, ' +
+    'govde jsonb NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS ' + schema + '.yukleme (' +
+    'id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ' +
+    'zaman timestamptz NOT NULL DEFAULT now(), ' +
+    'tur text NOT NULL CHECK (tur IN (\'liste\', \'haric\')), ' +
+    'dosya_adi text NOT NULL, ' +
+    'sha256 text NOT NULL, ' +
+    'bayt bytea NOT NULL, ' +
+    'yukleyen text NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS ' + schema + '.sonuc (' +
+    'id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ' +
+    'zaman timestamptz NOT NULL DEFAULT now(), ' +
+    'excel_sha256 text NOT NULL, ' +
+    'liste_ozeti text NOT NULL, ' +
+    'tur_no integer, ' +
+    'ceken text NOT NULL, ' +
+    'sonuc_ozeti text NOT NULL, ' +
+    'sonuc jsonb NOT NULL)',
+    'CREATE OR REPLACE FUNCTION ' + schema + '.olay_degismez() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION \'olay kaydi degistirilemez\'; END $$',
+    'CREATE OR REPLACE FUNCTION ' + schema + '.satir_degismez() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION \'satir degistirilemez\'; END $$',
+    'DROP TRIGGER IF EXISTS olay_degismez ON ' + schema + '.olay',
+    'CREATE TRIGGER olay_degismez BEFORE UPDATE OR DELETE ON ' + schema + '.olay FOR EACH ROW EXECUTE PROCEDURE ' + schema + '.olay_degismez()',
+    'DROP TRIGGER IF EXISTS yukleme_degismez ON ' + schema + '.yukleme',
+    'CREATE TRIGGER yukleme_degismez BEFORE UPDATE OR DELETE ON ' + schema + '.yukleme FOR EACH ROW EXECUTE PROCEDURE ' + schema + '.satir_degismez()',
+    'DROP TRIGGER IF EXISTS sonuc_degismez ON ' + schema + '.sonuc',
+    'CREATE TRIGGER sonuc_degismez BEFORE UPDATE OR DELETE ON ' + schema + '.sonuc FOR EACH ROW EXECUTE PROCEDURE ' + schema + '.satir_degismez()'
+  ];
+}
+
+function grantStatements(schema) {
+  const app = ident(APP_USER);
+  return [
+    'REVOKE ALL ON SCHEMA ' + schema + ' FROM PUBLIC',
+    'GRANT USAGE ON SCHEMA ' + schema + ' TO ' + app,
+    'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ' + schema + ' TO ' + app,
+    'REVOKE UPDATE, DELETE ON ' + schema + '.olay FROM ' + app,
+    'GRANT SELECT, INSERT ON ' + schema + '.olay TO ' + app,
+    'REVOKE UPDATE, DELETE ON ' + schema + '.yukleme FROM ' + app,
+    'GRANT SELECT, INSERT ON ' + schema + '.yukleme TO ' + app,
+    'REVOKE UPDATE, DELETE ON ' + schema + '.sonuc FROM ' + app,
+    'GRANT SELECT, INSERT ON ' + schema + '.sonuc TO ' + app,
+    'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ' + schema + ' TO ' + app,
+    'ALTER DEFAULT PRIVILEGES IN SCHEMA ' + schema + ' GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ' + app
+  ];
+}
+
+function schemaPlan() {
+  const plan = [];
+  for (const [id, schema] of Object.entries(DRAW_SCHEMAS)) {
+    const statements = drawTableStatements(schema);
+    if (schema === SCHEMA) statements.splice(1, 0, ...userTableStatements(schema));
+    plan.push({ id, schema, statements: statements.concat(grantStatements(schema)) });
+  }
+  return plan;
+}
+
 async function ensureSchema(adminUser, adminPassword, database) {
   const client = clientFor(database, adminUser, adminPassword);
   await client.connect();
   try {
-    await client.query('CREATE SCHEMA IF NOT EXISTS ' + SCHEMA);
-    await client.query(
-      'CREATE TABLE IF NOT EXISTS ' + SCHEMA + '.kayit (' +
-      'id integer PRIMARY KEY CHECK (id = 1), ' +
-      'durum jsonb NOT NULL, ' +
-      'guncellendi timestamptz NOT NULL DEFAULT now())'
-    );
-    await client.query(
-      'CREATE TABLE IF NOT EXISTS ' + SCHEMA + '.kullanici (' +
-      'kullanici_adi text PRIMARY KEY, ' +
-      'rol text NOT NULL, ' +
-      'ad text NOT NULL, ' +
-      'parola_ozeti text NOT NULL, ' +
-      'parola_tuzu text NOT NULL)'
-    );
-    await client.query(
-      'CREATE TABLE IF NOT EXISTS ' + SCHEMA + '.olay (' +
-      'id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ' +
-      'zaman timestamptz NOT NULL DEFAULT now(), ' +
-      'tur text NOT NULL, ' +
-      'ozet text NOT NULL, ' +
-      'govde jsonb NOT NULL)'
-    );
-    await client.query(
-      'CREATE TABLE IF NOT EXISTS ' + SCHEMA + '.yukleme (' +
-      'id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ' +
-      'zaman timestamptz NOT NULL DEFAULT now(), ' +
-      'tur text NOT NULL CHECK (tur IN (\'liste\', \'haric\')), ' +
-      'dosya_adi text NOT NULL, ' +
-      'sha256 text NOT NULL, ' +
-      'bayt bytea NOT NULL, ' +
-      'yukleyen text NOT NULL)'
-    );
-    await client.query(
-      'CREATE TABLE IF NOT EXISTS ' + SCHEMA + '.sonuc (' +
-      'id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ' +
-      'zaman timestamptz NOT NULL DEFAULT now(), ' +
-      'excel_sha256 text NOT NULL, ' +
-      'liste_ozeti text NOT NULL, ' +
-      'tur_no integer, ' +
-      'ceken text NOT NULL, ' +
-      'sonuc_ozeti text NOT NULL, ' +
-      'sonuc jsonb NOT NULL)'
-    );
-    await client.query(
-      'CREATE OR REPLACE FUNCTION ' + SCHEMA + '.olay_degismez() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION \'olay kaydi degistirilemez\'; END $$'
-    );
-    await client.query(
-      'CREATE OR REPLACE FUNCTION ' + SCHEMA + '.satir_degismez() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION \'satir degistirilemez\'; END $$'
-    );
-    await client.query('DROP TRIGGER IF EXISTS olay_degismez ON ' + SCHEMA + '.olay');
-    await client.query('CREATE TRIGGER olay_degismez BEFORE UPDATE OR DELETE ON ' + SCHEMA + '.olay FOR EACH ROW EXECUTE PROCEDURE ' + SCHEMA + '.olay_degismez()');
-    await client.query('DROP TRIGGER IF EXISTS yukleme_degismez ON ' + SCHEMA + '.yukleme');
-    await client.query('CREATE TRIGGER yukleme_degismez BEFORE UPDATE OR DELETE ON ' + SCHEMA + '.yukleme FOR EACH ROW EXECUTE PROCEDURE ' + SCHEMA + '.satir_degismez()');
-    await client.query('DROP TRIGGER IF EXISTS sonuc_degismez ON ' + SCHEMA + '.sonuc');
-    await client.query('CREATE TRIGGER sonuc_degismez BEFORE UPDATE OR DELETE ON ' + SCHEMA + '.sonuc FOR EACH ROW EXECUTE PROCEDURE ' + SCHEMA + '.satir_degismez()');
-    await client.query('REVOKE ALL ON SCHEMA ' + SCHEMA + ' FROM PUBLIC');
-    await client.query('GRANT USAGE ON SCHEMA ' + SCHEMA + ' TO ' + ident(APP_USER));
-    await client.query('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ' + SCHEMA + ' TO ' + ident(APP_USER));
-    await client.query('REVOKE UPDATE, DELETE ON ' + SCHEMA + '.olay FROM ' + ident(APP_USER));
-    await client.query('GRANT SELECT, INSERT ON ' + SCHEMA + '.olay TO ' + ident(APP_USER));
-    await client.query('REVOKE UPDATE, DELETE ON ' + SCHEMA + '.yukleme FROM ' + ident(APP_USER));
-    await client.query('GRANT SELECT, INSERT ON ' + SCHEMA + '.yukleme TO ' + ident(APP_USER));
-    await client.query('REVOKE UPDATE, DELETE ON ' + SCHEMA + '.sonuc FROM ' + ident(APP_USER));
-    await client.query('GRANT SELECT, INSERT ON ' + SCHEMA + '.sonuc TO ' + ident(APP_USER));
-    await client.query('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ' + SCHEMA + ' TO ' + ident(APP_USER));
-    await client.query('ALTER DEFAULT PRIVILEGES IN SCHEMA ' + SCHEMA + ' GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ' + ident(APP_USER));
-    process.stdout.write('Şema hazır: ' + SCHEMA + ' / ' + database + '\n');
+    await client.query('BEGIN');
+    for (const step of schemaPlan()) {
+      for (const sql of step.statements) await client.query(sql);
+    }
+    await client.query('COMMIT');
+    for (const step of schemaPlan()) {
+      const draw = CEKILISLER.find(item => item.id === step.id);
+      process.stdout.write('Şema hazır: ' + step.schema + ' / ' + database + ' (' + (draw ? draw.ad : step.id) + ' çekilişi' + (step.schema === SCHEMA ? ' ve görevli hesapları' : '') + ')\n');
+    }
     process.stdout.write('Uygulama kullanıcısı: ' + APP_USER + '\n');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
   } finally {
     await client.end();
   }
 }
 
 async function main() {
+  if (process.argv.includes('--yazdir')) {
+    for (const step of schemaPlan()) process.stdout.write('-- ' + step.id + '\n' + step.statements.join(';\n') + ';\n');
+    return;
+  }
   const adminUser = process.env.PG_ADMIN_USER;
   const adminPassword = process.env.PG_ADMIN_PASSWORD;
   const database = process.env.PG_DATABASE;
@@ -134,7 +164,11 @@ async function main() {
   await ensureSchema(adminUser, adminPassword, database);
 }
 
-main().catch(error => {
-  process.stderr.write((error && error.message ? error.message : 'Şema kurulamadı.') + '\n');
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch(error => {
+    process.stderr.write((error && error.message ? error.message : 'Şema kurulamadı.') + '\n');
+    process.exit(1);
+  });
+}
+
+module.exports = { schemaPlan, drawTableStatements, userTableStatements, grantStatements, ident };

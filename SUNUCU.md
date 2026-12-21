@@ -2,7 +2,7 @@
 
 Hedef adres `https://app.limak.com.tr/cekilis-sahne/` olacaktır. Bu kurulum mevcut `https://app.limak.com.tr/cekilis/` sitesini, onun 4545 portunu ve veritabanını kullanmaz. `docker compose down` çalıştırmayın. Mevcut kapsayıcıları durdurmayın.
 
-Uygulama kendi sürecidir. Yalnız `127.0.0.1:4577` adresini dinler. IIS, gelen `/cekilis-sahne/` isteğinin ön ekini kesip bu porta bırakır. Personel listesi ve tören kaydı PostgreSQL veritabanı `cekilis-sahne` içinde, `sahne` şemasında durur. Uygulama bu veritabanına yalnız `appuser_cekilis` ile bağlanır. Mevcut `https://app.limak.com.tr/cekilis/` veritabanına yazılmaz. Windows’ta yeni bir kullanıcı açılmaz.
+Uygulama kendi sürecidir. Yalnız `127.0.0.1:4577` adresini dinler. IIS, gelen `/cekilis-sahne/` isteğinin ön ekini kesip bu porta bırakır. Personel listesi ve tören kaydı PostgreSQL veritabanı `cekilis-sahne` içinde durur. İki çekiliş vardır ve her birinin kaydı ayrı şemadadır: İstanbul `sahne`, Ankara `sahne_ankara`. Görevli hesapları `sahne.kullanici` tablosundadır ve iki çekilişte ortaktır. Uygulama bu veritabanına yalnız `appuser_cekilis` ile bağlanır. Mevcut `https://app.limak.com.tr/cekilis/` veritabanına yazılmaz. Windows’ta yeni bir kullanıcı açılmaz.
 
 Komutları sunucuda, yönetici PowerShell’de, sırayla çalıştırın.
 
@@ -75,7 +75,7 @@ Remove-Item Env:PG_ADMIN_USER
 Remove-Item Env:PG_ADMIN_PASSWORD
 ```
 
-Komut `Şema hazır: sahne` yazmalıdır. Veritabanı yoksa onu da oluşturur. Şema zaten varsa tabloları eksikse tamamlar, olanı silmez.
+Komut iki satır yazmalıdır: `Şema hazır: sahne / cekilis-sahne (İstanbul çekilişi ve görevli hesapları)` ve `Şema hazır: sahne_ankara / cekilis-sahne (Ankara çekilişi)`. Veritabanı yoksa onu da oluşturur. Şema zaten varsa tabloları eksikse tamamlar, olanı silmez.
 
 ## 5. Uygulama parolaları
 
@@ -181,7 +181,17 @@ Drive’daki kilitli Excel’i operatör yükler. Hash kutusu dosya seçilir se�
 
 Saklama süresi varsayılan 90 gündür. Kurumun kendi kararı farklıysa yönetici olarak giriş yapıldıktan sonra bu değer `RETENTION_DAYS` ile süreç yeniden açılmadan da değiştirilebilir: yönetici arayüzü süre için `POST /api/saklama` kullanır. Süre dolunca sunucudaki isimler ve Excel baytları silinir. Hash mezarı kalır. Aynı dosya ikinci kez çekilemez. Silinen kaydın isimleri sunucuda yeniden üretilemez; Drive’daki dosya ve indirilmiş sonuç dosyası sizde kaldığı sürece kılavuzdaki komut çalışır.
 
+## İki çekiliş: İstanbul ve Ankara
+
+Giriş ekranı önce hangi çekilişin yapılacağını sorar. Seçim yapılmadan giriş düğmesi oturum açmaz; sunucu da seçimsiz girişi reddeder. Seçilen çekiliş oturum boyunca değişmez ve hazırlık ekranında, sahnede ve "Tüm kazananlar" ekranında yazar. Diğer çekilişe geçmek için hazırlık ekranındaki `Çekilişi değiştir` düğmesi oturumu kapatır; giriş ekranında öbür çekiliş seçilir.
+
+Her çekilişin Excel’i, hariç listesi, kilit ve onay zinciri, olay kaydı, sonuç dosyası ve saklama süresi kendi şemasındadır. Bir çekilişin silinmesi veya süresinin dolması diğerini etkilemez. Sonuç dosyasında `cekilis` alanı hangi çekilişe ait olduğunu yazar; indirilen dosyanın adı `cekilis-sonuc-ankara.json` veya `cekilis-sonuc-istanbul.json` olur. Doğrulama sayfası ikisini de aynı algoritmayla doğrular.
+
+Varsayılan ödüller `cekilisler.js` içindedir. Ankara listesi hediye listesindeki sıradadır: dört otel (2 yetişkin 3 gece), Limak Eurasia Luxury Hotel (2 yetişkin 2 gece), 2 tam altın, iPhone 17 Pro ve iPhone 17 Pro Max, LG 75QNED70B6 televizyon, 3 Boyner hediye çeki ve 5’li masaj paketi; toplam 14 hediye. Hazırlık ekranında `Ödülleri ilk haline döndür` seçili çekilişin listesine döner.
+
 ## Güncelleme
+
+Bu sürüm `sahne_ankara` şemasını ister. Şema yoksa süreç açılmaz ve hangi şemanın eksik olduğunu yazar. Bu yüzden `git pull` sonrasında, süreci yeniden başlatmadan önce şema betiğini bir kez çalıştırın. Betik var olan tabloları silmez; İstanbul kaydı yerinde kalır. Ne yazacağını görmek için önce `node .\scripts\sema-kur.js --yazdir` çalıştırılabilir; bu komut veritabanına bağlanmaz.
 
 ```powershell
 cd C:\LimakCekilisSahne
@@ -189,6 +199,14 @@ git pull
 npm ci
 npm run build
 node .\scripts\yaz-kimlik.js
+$env:PG_HOST = '10.6.228.154'
+$env:PG_PORT = '5432'
+$env:PG_DATABASE = 'cekilis-sahne'
+$env:PG_ADMIN_USER = 'dev_admin'
+$env:PG_ADMIN_PASSWORD = Read-Host 'dev_admin parolası'
+node .\scripts\sema-kur.js
+Remove-Item Env:PG_ADMIN_USER
+Remove-Item Env:PG_ADMIN_PASSWORD
 Start-Process powershell -Verb RunAs -Wait -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File C:\LimakCekilisSahne\scripts\durdur.ps1'
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\LimakCekilisSahne\scripts\baslat.ps1
 ```
@@ -214,4 +232,4 @@ $env:PG_ADMIN_PASSWORD = 'buraya-yazın'
 node .\scripts\sema-kur.js
 ```
 
-Bu betik `sahne.kayit`, `sahne.kullanici`, `sahne.olay`, `sahne.yukleme` ve `sahne.sonuc` tablolarını kurar. Yüklenen Excel ve hariç dosyası `yukleme` tablosuna, sonuç dosyasını oluşturan kayıt `sonuc` tablosuna, kilit, onay zinciri, başarılı giriş ve başarısız giriş denemesi `olay` tablosuna eklenir. Parola bu tabloya yazılmaz. Uygulama hesabı bu üç tabloda satır güncelleyemez ve silemez. Veritabanı yazısı zaman aşımına düşerse veya hata verirse çekiliş yine tamamlanır; o anki kayıt süreç belleğinde kalır.
+Bu betik `sahne.kullanici` tablosunu ve her çekiliş şeması için (`sahne`, `sahne_ankara`) `kayit`, `olay`, `yukleme` ve `sonuc` tablolarını kurar. Hepsi tek işlemde yazılır; bir adım hata verirse hiçbir değişiklik kalmaz. Yüklenen Excel ve hariç dosyası `yukleme` tablosuna, sonuç dosyasını oluşturan kayıt `sonuc` tablosuna, kilit, onay zinciri, başarılı giriş ve başarısız giriş denemesi `olay` tablosuna eklenir. Parola bu tabloya yazılmaz. Uygulama hesabı bu üç tabloda satır güncelleyemez ve silemez. Veritabanı yazısı zaman aşımına düşerse veya hata verirse çekiliş yine tamamlanır; o anki kayıt süreç belleğinde kalır.

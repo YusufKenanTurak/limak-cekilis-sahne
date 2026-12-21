@@ -2,31 +2,64 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const { giftLine, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, stageName, DEFAULT_PRIZES } = require('./raffle-browser');
+const { cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, DEFAULT_PRIZES } = require('./raffle-browser');
+const { varsayilanOduller } = require('./cekilisler');
 
-test('otel hediyesi bantta kupondaki gibi 2 yetişkin ve gece sayısıyla yazılır', () => {
-  assert.equal(giftLine('Limak Limra Hotel & Resort · 3 Gece'), '2 Yetişkin · Limak Limra Hotel & Resort · 3 Gece');
-  assert.equal(giftLine('Limak Arcadia Sport Resort · 3 Gece'), '2 Yetişkin · Limak Arcadia Sport Resort · 3 Gece');
-  assert.equal(giftLine('  Limak Lara Deluxe Hotel &  Resort ·  3 Gece '), '2 Yetişkin · Limak Lara Deluxe Hotel & Resort · 3 Gece');
-  assert.equal(giftLine('2 Yetişkin · Limak Limra Hotel & Resort · 3 Gece'), '2 Yetişkin · Limak Limra Hotel & Resort · 3 Gece');
-  assert.equal(giftLine('Limak Cyprus Deluxe Hotel · 2 yetiskin · 3 Gece'), 'Limak Cyprus Deluxe Hotel · 2 yetiskin · 3 Gece');
+test('hediye kartı gibi: bantta ad, altında beyaz satırda ayrıntı', () => {
+  assert.deepEqual(cardParts('Limak Limra Hotel & Resort · 2 Yetişkin 3 Gece'), { name: 'Limak Limra Hotel & Resort', detail: '2 Yetişkin 3 Gece' });
+  assert.deepEqual(cardParts('Limak Limra Hotel & Resort · 3 Gece'), { name: 'Limak Limra Hotel & Resort', detail: '2 Yetişkin 3 Gece' });
+  assert.deepEqual(cardParts('  Limak Lara Deluxe Hotel &  Resort ·  3 Gece '), { name: 'Limak Lara Deluxe Hotel & Resort', detail: '2 Yetişkin 3 Gece' });
+  assert.deepEqual(cardParts('Limak Eurasia Luxury Hotel · 2 Yetişkin 2 Gece'), { name: 'Limak Eurasia Luxury Hotel', detail: '2 Yetişkin 2 Gece' });
+  assert.deepEqual(cardParts("Limak Eurasia Luxury Hotel 5'li Spa Paketi"), { name: 'Limak Eurasia Luxury Hotel', detail: "5'li Spa Paketi" });
+  assert.deepEqual(cardParts('Boyner 25.000 TL Hediye Çeki'), { name: 'Boyner Hediye Çeki', detail: '25.000 TL' });
+  assert.deepEqual(cardParts('Boyner Hediye Çeki · 25.000 TL'), { name: 'Boyner Hediye Çeki', detail: '25.000 TL' });
+  assert.deepEqual(cardParts("Masaj Paketi (5'li)"), { name: 'Masaj Paketi', detail: "(5'li)" });
+  assert.deepEqual(cardParts('Televizyon · LG 75QNED70B6 75 inç'), { name: 'Televizyon', detail: 'LG 75QNED70B6 75 inç' });
+  assert.deepEqual(cardParts('iPhone 17 Pro Max'), { name: 'iPhone 17 Pro Max', detail: 'Cep Telefonu' });
+  assert.deepEqual(cardParts('Tam Altın'), { name: 'Tam Altın', detail: '' });
+  assert.deepEqual(cardParts('Yarım Altın'), { name: 'Yarım Altın', detail: '' });
+  assert.deepEqual(cardParts(''), { name: '', detail: '' });
+  assert.deepEqual(cardParts(undefined), { name: '', detail: '' });
 });
 
-test('otel dışındaki hediyeler bantta girildiği gibi kalır', () => {
-  assert.equal(giftLine("Limak Eurasia Luxury Hotel 5'li Spa Paketi"), "Limak Eurasia Luxury Hotel 5'li Spa Paketi");
-  assert.equal(giftLine('Yarım Altın'), 'Yarım Altın');
-  assert.equal(giftLine('Boyner 25.000 TL Hediye Çeki'), 'Boyner 25.000 TL Hediye Çeki');
-  assert.equal(giftLine('iPhone 17 Pro'), 'iPhone 17 Pro');
-  assert.equal(giftLine('Yarım Altın Çekilişi'), 'Yarım Altın Çekilişi');
-  assert.equal(giftLine(''), '');
-  assert.equal(giftLine(undefined), '');
+test('aynı çekilişte iki ürün: hediye ekranında ikisi, sahnede sıradaki ürün', () => {
+  const phones = { title: 'Cep Telefonu Çekilişi', prize: 'iPhone 17 Pro', count: 2, slots: ['iPhone 17 Pro', 'iPhone 17 Pro Max'] };
+  assert.deepEqual(giftCard(phones), { name: 'iPhone 17 Pro / iPhone 17 Pro Max', detail: 'Cep Telefonu' });
+  assert.deepEqual(stageCard(phones, 0), { name: 'iPhone 17 Pro', detail: 'Cep Telefonu' });
+  assert.deepEqual(stageCard(phones, 1), { name: 'iPhone 17 Pro Max', detail: 'Cep Telefonu' });
+  assert.deepEqual(stageCard(phones, 2), { name: 'iPhone 17 Pro Max', detail: 'Cep Telefonu' });
+  const mixed = { title: 'Teknoloji Çekilişi', prize: 'iPad Air', count: 2, slots: ['iPad Air', 'AirPods Pro'] };
+  assert.deepEqual(giftCard(mixed), { name: 'iPad Air / AirPods Pro', detail: 'Teknoloji' });
+  assert.equal(prizeCount(phones), 2);
+  assert.equal(prizeCount({ prize: 'Boyner Hediye Çeki · 25.000 TL', count: 3 }), 3);
+  assert.equal(prizeCount({ prize: 'Tam Altın' }), 1);
 });
 
-test('varsayılan otel hediyelerinin hepsi bantta 2 yetişkin · otel · 3 gece okunur', () => {
-  const hotels = DEFAULT_PRIZES.filter(prize => /hotel|resort/i.test(prize.prize) && /gece/i.test(prize.prize));
-  assert.equal(hotels.length, 4);
-  for (const prize of hotels) assert.match(giftLine(stageName(prize)), /^2 Yetişkin · Limak .+ · 3 Gece$/);
-  assert.equal(DEFAULT_PRIZES.filter(prize => /yeti[şs]kin/i.test(giftLine(stageName(prize)))).length, 4);
+test('bant üstü yazı: sıradaki/son ödül ve kazanan sayısı', () => {
+  assert.equal(kickerText(false, { count: 1 }, 'BÜYÜK ÖDÜL'), 'SIRADAKİ ÖDÜL');
+  assert.equal(kickerText(false, { count: 3 }, 'BÜYÜK ÖDÜL'), 'SIRADAKİ ÖDÜL · 3 KAZANAN');
+  assert.equal(kickerText(true, { count: 1 }, 'BÜYÜK ÖDÜL'), 'BÜYÜK ÖDÜL');
+  assert.equal(kickerText(true, { count: 1 }, 'SON ÖDÜL'), 'SON ÖDÜL');
+  assert.equal(kickerText(true, { count: 1 }), 'BÜYÜK ÖDÜL');
+});
+
+test('iki çekilişin bütün hediyeleri kartlardaki yazıyla çıkar', () => {
+  const istanbul = varsayilanOduller('istanbul').map(prize => giftCard(prize));
+  assert.equal(DEFAULT_PRIZES.length, istanbul.length);
+  assert.deepEqual(istanbul.slice(0, 4).map(card => card.detail), ['2 Yetişkin 3 Gece', '2 Yetişkin 3 Gece', '2 Yetişkin 3 Gece', '2 Yetişkin 3 Gece']);
+  const ankara = varsayilanOduller('ankara').map(prize => [giftCard(prize).name, giftCard(prize).detail]);
+  assert.deepEqual(ankara, [
+    ['Limak Limra Hotel & Resort', '2 Yetişkin 3 Gece'],
+    ['Limak Atlantis Deluxe Hotel & Resort', '2 Yetişkin 3 Gece'],
+    ['Limak Lara Deluxe Hotel & Resort', '2 Yetişkin 3 Gece'],
+    ['Limak Arcadia Sport Resort', '2 Yetişkin 3 Gece'],
+    ['Limak Eurasia Luxury Hotel', '2 Yetişkin 2 Gece'],
+    ['Tam Altın', ''],
+    ['iPhone 17 Pro / iPhone 17 Pro Max', 'Cep Telefonu'],
+    ['Televizyon', 'LG 75QNED70B6 75 inç'],
+    ['Boyner Hediye Çeki', '25.000 TL'],
+    ['Masaj Paketi', "(5'li)"]
+  ]);
 });
 
 test('bant yazısı tek satıra sığacak kadar küçülür, sığmazsa iki satıra iner', () => {
@@ -66,23 +99,26 @@ test('hediye ekranında süsler tavandan sarkar, topları bandın altında gör�
   assert.deepEqual(ornamentLayout('hediye'), gift);
 });
 
-test('iki ekran da hediyeyi en üstte sarı bantta gösterir', () => {
+test('iki ekran da hediyeyi en üstte sarı bantta, ayrıntıyı altında gösterir', () => {
   const html = fs.readFileSync('web/index.html', 'utf8');
   const intro = html.slice(html.indexOf('<div class="pr intro" id="pr"'), html.indexOf('<div class="cel" id="cel"'));
-  assert.match(intro, /<div class="susler" data-mode="hediye" aria-hidden="true"><\/div>\s*<div class="top bant"><div class="k" id="prKicker"><\/div><div class="p" id="prName" data-max="[\d.]+" data-min="[\d.]+"><\/div><\/div>/);
+  assert.match(intro, /<div class="susler" data-mode="hediye" aria-hidden="true"><\/div>\s*<div class="top"><div class="bant"><div class="k" id="prKicker"><\/div><div class="p" id="prName" data-max="[\d.]+" data-min="[\d.]+"><\/div><\/div><div class="dty" id="prDetail" hidden><\/div><\/div>\s*<div class="prNot" id="prNote"><\/div>/);
   const header = html.slice(html.indexOf('<header>'), html.indexOf('</header>'));
-  assert.match(header, /<div class="bant sahneBant"><div class="p" id="prize" data-max="[\d.]+" data-min="[\d.]+"><\/div><\/div>/);
+  assert.match(header, /<div class="brand" id="stageBrand">/);
+  assert.match(header, /<div class="bant sahneBant"><div class="p" id="prize" data-max="[\d.]+" data-min="[\d.]+"><\/div><\/div>\s*<div class="dty sahneDty" id="prizeDetail" hidden><\/div>/);
   assert.match(header, /id="title"/);
   assert.match(html, /<div class="wrap" id="wrap" hidden>\s*<div class="susler" data-mode="sahne" aria-hidden="true"><\/div>/);
-  assert.match(html, /\.pr \.top\.bant \{ top:9vh;/);
+  assert.match(html, /\.pr \.top, \.pr\.appleMode \.top \{ top:9vh; padding:0; \}/);
   assert.match(html, /url\(marka\/dalga\.jpg\) center\/cover/);
   assert.match(html, /\.wrap::before \{ content:""; position:absolute; inset:-3%; background:url\(marka\/cizgiler\.jpg\)/);
   assert.match(html, /prefers-reduced-motion:reduce\) \{ \.sus \{ animation:none; \}/);
-  assert.match(html, /raffle\.bundle\.js\?v=27/);
+  assert.match(html, /raffle\.bundle\.js\?v=28/);
   const source = fs.readFileSync('raffle-browser.js', 'utf8');
-  assert.match(source, /\$\('prName'\)\.textContent = giftLine\(stageName\(prize\)\);/);
-  assert.match(source, /\$\('prize'\)\.textContent = prize\.slots \? prize\.slots\.map\(giftLine\)\.join\(' · '\) : giftLine\(prize\.prize\);\s*fitBand\(\$\('prize'\)\);/);
+  assert.match(source, /\$\('prName'\)\.textContent = giftCard\(prize\)\.name;/);
+  assert.match(source, /paintCard\(\$\('prize'\), \$\('prizeDetail'\), stageCard\(prize, opened\[cur\]\)\);/);
   assert.match(source, /panel\.hidden = false;\s*fitBand\(\$\('prName'\)\);/);
   assert.match(source, /addEventListener\('resize', \(\) => \{ reelH = 0; fitBands\(\); \}\);/);
   assert.match(source, /hangOrnaments\(\);\s*prepareClaps\(\);/);
+  assert.ok(fs.existsSync('web/odul-gorselleri/13-televizyon.svg'));
+  assert.match(source, /\[\/televizyon\|\\btv\\b\|qned\/, '13-televizyon\.svg'\]/);
 });

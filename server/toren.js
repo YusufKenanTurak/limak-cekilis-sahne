@@ -265,7 +265,7 @@ function release(state, user) {
   return state;
 }
 
-async function draw(state, user, nextBeacon, identity) {
+async function draw(state, user, nextBeacon, identity, meta) {
   if (!DRAWERS.has(user.role)) throw fail(403, 'Bu hesap çekilişi başlatamaz.');
   const ceremony = state.ceremony;
   if (!ceremony || ceremony.status !== 'kilitli') throw fail(409, 'Çekiliş, başka bir kişinin kilit onayından sonra başlar.');
@@ -311,6 +311,7 @@ async function draw(state, user, nextBeacon, identity) {
   ceremony.cur = 0;
   if (ceremony.excel.bytes) ceremony.excel.sheetProtected = await sheetProtected(Buffer.from(ceremony.excel.bytes, 'base64'));
   ceremony.proof = {
+    ...(meta && meta.cekilis ? { cekilis: { id: String(meta.cekilis.id), ad: String(meta.cekilis.ad) } } : {}),
     algorithm: identity.algorithmVersion,
     releaseVersion: identity.releaseVersion,
     sourceCommit: identity.sourceCommit,

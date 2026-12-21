@@ -262,7 +262,10 @@ test('mükerrer isim ek sorar, eklenmiş liste çekilir ve doğrulanır', async 
   const uniqueFile = fs.readFileSync('demo/katilimci-tekil.xlsx');
   const duplicateFile = fs.readFileSync('demo/katilimci-mukerrer.xlsx');
   const uniquePeople = roster.settle(await excel.readRosterFile('katilimci-tekil.xlsx', uniqueFile), null);
-  assert.deepEqual(uniquePeople.people.map(person => person.name), ['Ayşe Yılmaz', 'Mehmet Kaya', 'Zeynep Demir']);
+  const uniqueNames = uniquePeople.people.map(person => person.name);
+  assert.equal(uniqueNames.length, 21);
+  assert.equal(new Set(uniqueNames).size, 21);
+  assert.deepEqual(uniqueNames.slice(0, 3), ['Ayşe Yılmaz', 'Mehmet Kaya', 'Zeynep Demir']);
   let duplicateError = null;
   try { roster.settle(await excel.readRosterFile('katilimci-mukerrer.xlsx', duplicateFile), null); }
   catch (error) { duplicateError = error; }
@@ -328,7 +331,13 @@ test('mükerrer isim ek sorar, eklenmiş liste çekilir ve doğrulanır', async 
     const uploaded = await call('POST', '/api/excel', { raw: marked.body, type: marked.type });
     assert.equal(uploaded.status, 200, JSON.stringify(uploaded.data));
     assert.equal(JSON.stringify(uploaded.data).includes('company'), false);
-    assert.deepEqual(uploaded.data.people.map(person => person.name).sort(), ['Ece Yılmaz · Limak', 'Ece Yılmaz · Nova', 'Mert Kaya']);
+    const settledNames = uploaded.data.people.map(person => person.name);
+    assert.equal(settledNames.length, 21);
+    assert.equal(new Set(settledNames).size, 21);
+    assert.ok(settledNames.includes('Ece Yılmaz · Limak'));
+    assert.ok(settledNames.includes('Ece Yılmaz · Nova'));
+    assert.ok(settledNames.includes('Mert Kaya'));
+    assert.equal(settledNames.includes('Ece Yılmaz'), false);
     const firm = multipart([{ name: 'dosya', filename: 'eski.xlsx', body: withFirm }, { name: 'tur', body: 'liste' }]);
     const ignored = await call('POST', '/api/excel', { raw: firm.body, type: firm.type });
     assert.equal(ignored.status, 200, JSON.stringify(ignored.data));
