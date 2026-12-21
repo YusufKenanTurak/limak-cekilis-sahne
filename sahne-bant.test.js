@@ -122,6 +122,6 @@ test('iki ekran da hediyeyi en üstte sarı bantta, ayrıntıyı altında göste
   assert.match(source, /panel\.hidden = false;\s*fitBand\(\$\('prName'\)\);/);
   assert.match(source, /addEventListener\('resize', \(\) => \{ reelH = 0; fitBands\(\); \}\);/);
   assert.match(source, /hangOrnaments\(\);\s*prepareClaps\(\);/);
-  assert.ok(fs.existsSync('web/odul-gorselleri/13-televizyon.svg'));
-  assert.match(source, /\[\/televizyon\|\\btv\\b\|qned\/, '13-televizyon\.svg'\]/);
+  assert.ok(fs.existsSync('web/odul-gorselleri/13-televizyon.png'));
+  assert.match(source, /\[\/televizyon\|\\btv\\b\|qned\/, '13-televizyon\.png'\]/);
 });
