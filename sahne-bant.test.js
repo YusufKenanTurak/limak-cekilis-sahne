@@ -35,11 +35,12 @@ test('aynı çekilişte iki ürün: hediye ekranında ikisi, sahnede sıradaki �
   assert.equal(prizeCount({ prize: 'Tam Altın' }), 1);
 });
 
-test('bant üstü yazı: sıradaki/son ödül ve kazanan sayısı', () => {
-  assert.equal(kickerText(false, { count: 1 }, 'BÜYÜK ÖDÜL'), 'SIRADAKİ ÖDÜL');
-  assert.equal(kickerText(false, { count: 3 }, 'BÜYÜK ÖDÜL'), 'SIRADAKİ ÖDÜL · 3 KAZANAN');
+test('bant üstü yazı: ara ödülde etiket yok, son ödülde etiket durur', () => {
+  assert.equal(kickerText(false, { count: 1 }, 'BÜYÜK ÖDÜL'), '');
+  assert.equal(kickerText(false, { count: 3 }, 'BÜYÜK ÖDÜL'), '');
   assert.equal(kickerText(true, { count: 1 }, 'BÜYÜK ÖDÜL'), 'BÜYÜK ÖDÜL');
   assert.equal(kickerText(true, { count: 1 }, 'SON ÖDÜL'), 'SON ÖDÜL');
+  assert.equal(kickerText(true, { count: 2 }, 'SON ÖDÜL'), 'SON ÖDÜL · 2 KAZANAN');
   assert.equal(kickerText(true, { count: 1 }), 'BÜYÜK ÖDÜL');
 });
 
@@ -112,8 +113,10 @@ test('iki ekran da hediyeyi en üstte sarı bantta, ayrıntıyı altında göste
   assert.match(html, /url\(marka\/dalga\.jpg\) center\/cover/);
   assert.match(html, /\.wrap::before \{ content:""; position:absolute; inset:-3%; background:url\(marka\/cizgiler\.jpg\)/);
   assert.match(html, /prefers-reduced-motion:reduce\) \{ \.sus \{ animation:none; \}/);
-  assert.match(html, /raffle\.bundle\.js\?v=28/);
+  assert.match(html, /raffle\.bundle\.js\?v=29/);
   const source = fs.readFileSync('raffle-browser.js', 'utf8');
+  assert.match(source, /\$\('prKicker'\)\.hidden = !kicker;/);
+  assert.equal(source.includes('SIRADAKİ ÖDÜL'), false);
   assert.match(source, /\$\('prName'\)\.textContent = giftCard\(prize\)\.name;/);
   assert.match(source, /paintCard\(\$\('prize'\), \$\('prizeDetail'\), stageCard\(prize, opened\[cur\]\)\);/);
   assert.match(source, /panel\.hidden = false;\s*fitBand\(\$\('prName'\)\);/);

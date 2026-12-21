@@ -61,8 +61,9 @@ function stageCard(prize, opened) {
   return { name: part.name, detail: part.detail || giftCard(prize).detail };
 }
 function kickerText(last, prize, lastLabel) {
+  if (!last) return '';
   const count = prizeCount(prize);
-  return (last ? lastLabel || 'BÜYÜK ÖDÜL' : 'SIRADAKİ ÖDÜL') + (count > 1 ? ' · ' + count + ' KAZANAN' : '');
+  return (lastLabel || 'BÜYÜK ÖDÜL') + (count > 1 ? ' · ' + count + ' KAZANAN' : '');
 }
 // Yazı tek satıra sığana kadar küçülür; en küçük boyutta da taşarsa iki satıra iner.
 function bandFontSize(measured, available, max, min) {
@@ -971,7 +972,9 @@ function boot() {
     panel.style.removeProperty('--ar');
     panel.style.removeProperty('--bg');
     const last = index === list.length - 1;
-    $('prKicker').textContent = kickerText(last, prize, cekilis.sonEtiket);
+    const kicker = kickerText(last, prize, cekilis.sonEtiket);
+    $('prKicker').textContent = kicker;
+    $('prKicker').hidden = !kicker;
     $('prName').textContent = giftCard(prize).name;
     $('prDetail').textContent = giftCard(prize).detail;
     $('prDetail').hidden = !giftCard(prize).detail;
@@ -989,7 +992,9 @@ function boot() {
         panel.classList.remove('appleMode', 'filmMode', 'vfade');
         panel.style.removeProperty('--ar');
         panel.style.removeProperty('--bg');
-        $('prKicker').textContent = kickerText(last, prize, cekilis.sonEtiket);
+        const fallbackKicker = kickerText(last, prize, cekilis.sonEtiket);
+        $('prKicker').textContent = fallbackKicker;
+        $('prKicker').hidden = !fallbackKicker;
         paintCard($('prName'), $('prDetail'), giftCard(prize));
         obj.replaceChildren();
         const fallback = stillMedia(String(prize.prize || '').toLocaleLowerCase('tr-TR'));
