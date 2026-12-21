@@ -191,6 +191,19 @@ Varsayılan ödüller `cekilisler.js` içindedir. Her hediye ayrı çekiliştir;
 
 Ödüller kilitten önce sunucuya kaydedildiyse yeni liste kendiliğinden gelmez. Hazırlık ekranında `Ödülleri ilk haline döndür` düğmesine basın. Hazırlık ekranında `Ödülleri ilk haline döndür` seçili çekilişin listesine döner.
 
+## Kaydı sil ve sıfırlama parolası
+
+`Kaydı sil` yalnız o an açık olan çekilişi sıfırlar: Ankara ile girildiyse Ankara, İstanbul ile girildiyse İstanbul. Diğer çekilişin kaydı yerinde kalır. Düğme yalnız `yonetici` hesabında görünür ve ayrıca sıfırlama parolası ister. Parola sunucuda doğrulanır. Beş yanlış denemeden sonra silme 15 dakika kilitlenir. Her deneme ve silme, o çekilişin olay tablosuna (`sil_red`, `kayit_sil`) yazılır; parola yazılmaz. Silmeden sonra ekran o çekilişin varsayılan ödül listesine döner, sahneyi izleyen ekranlar da hazırlık ekranına geçer.
+
+Parolanın kendisi depoda yoktur. Yalnız scrypt özeti `data\sifirlama.json` dosyasında durur; `data` klasörü depoya girmez. Sunucuda bir kez çalıştırın, parola sorulur:
+
+```powershell
+cd C:\LimakCekilisSahne
+node .\scripts\sifirlama-parolasi.js
+```
+
+Komut süreç yeniden başlatılmadan geçerlidir. Parola tanımlı değilse `Kaydı sil` hiçbir şey silmez ve bu komutu söyler.
+
 ## Güncelleme
 
 Bu sürüm `sahne_ankara` şemasını ister. Şema yoksa süreç açılmaz ve hangi şemanın eksik olduğunu yazar. Bu yüzden `git pull` sonrasında, süreci yeniden başlatmadan önce şema betiğini bir kez çalıştırın. Betik var olan tabloları silmez; İstanbul kaydı yerinde kalır. Ne yazacağını görmek için önce `node .\scripts\sema-kur.js --yazdir` çalıştırılabilir; bu komut veritabanına bağlanmaz.

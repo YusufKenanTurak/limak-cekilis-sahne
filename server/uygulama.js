@@ -13,6 +13,7 @@ const { SOURCE_FILES } = require('./yayin');
 const { appendEvent } = require('./denetim');
 const toren = require('./toren');
 const { cekilisBul } = require('../cekilisler');
+const { readResetSecret, resetMatches } = require('./sifirlama');
 
 const REPOSITORY = 'https://github.com/YusufKenanTurak/limak-cekilis-sahne';
 
@@ -376,7 +377,33 @@ function createApp(options) {
         return;
       }
       if (method === 'POST' && route === '/api/sil') {
-        send(res, 200, await change(user, 'sil', state => toren.purge(state, user, now())));
+        // Yalnız oturumun çekilişi silinir. Yönetici hesabı ve ayrı sıfırlama parolası birlikte gerekir.
+        if (user.role !== 'yonetici') throw fail(403, 'Kaydı yalnız yönetici siler.');
+        const body = JSON.parse((await readBody(req, 20000)).toString('utf8') || '{}');
+        const secret = options.resetSecret !== undefined ? options.resetSecret : readResetSecret(options.home);
+        if (!secret) throw fail(409, 'Sıfırlama parolası tanımlı değil. Sunucuda node scripts\\sifirlama-parolasi.js çalıştırın.');
+        const key = 'sil:' + user.username;
+        const limited = failures.get(key) || { count: 0, until: 0 };
+        if (limited.until > now()) throw fail(429, 'Çok fazla yanlış sıfırlama parolası. Bir süre sonra yeniden deneyin.');
+        const password = String(body.parola || '');
+        if (!password) throw fail(400, 'Sıfırlama parolasını yazın.');
+        if (!resetMatches(secret, password)) {
+          limited.count += 1;
+          if (limited.count >= 5) limited.until = now() + 15 * 60 * 1000;
+          failures.set(key, limited);
+          await noteLogin(user.cekilis, 'sil_red', { kullanici: user.username, cekilis: user.cekilis, deneme: limited.count });
+          throw fail(401, 'Sıfırlama parolası yanlış.');
+        }
+        failures.delete(key);
+        const before = storeOf(user).read().ceremony;
+        const view = await change(user, 'sil', state => toren.purge(state, user, now()));
+        await noteLogin(user.cekilis, 'kayit_sil', {
+          kullanici: user.username,
+          cekilis: user.cekilis,
+          durum: before ? before.status : 'bos',
+          excelSha256: before && before.excel ? before.excel.sha256 : null
+        });
+        send(res, 200, view);
         return;
       }
       if (method === 'POST' && route === '/api/saklama') {

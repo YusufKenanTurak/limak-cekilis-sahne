@@ -1729,10 +1729,53 @@ function boot() {
     try { applyState(await api('/api/geri', { method: 'POST', body: '{}' })); renderPrep(); }
     catch (error) { $('startNote').textContent = error.message; }
   };
-  $('purge').onclick = async () => {
-    if (!confirm('Kayıt silinecek. Çekilmiş dosya aynı hash ile yeniden çekilemez. Kişi verisi sunucudan kalkar.')) return;
-    try { applyState(await api('/api/sil', { method: 'POST', body: '{}' })); session = null; opened = []; cur = 0; report = null; renderReport(); renderPrep(); }
-    catch (error) { $('startNote').textContent = error.message; }
+  // Kayıt silinince yalnız açık çekiliş sıfırlanır; ekran o çekilişin ilk hâline döner.
+  function forgetCeremony() {
+    session = null;
+    opened = [];
+    cur = 0;
+    sel = -1;
+    introFor = -1;
+    report = null;
+    frozenHash = '';
+    prizes = cekilisler.varsayilanOduller(cekilis.id);
+  }
+  function closePurge() {
+    $('purgeBox').hidden = true;
+    $('purgePass').value = '';
+    $('purgeMsg').textContent = '';
+  }
+  $('purge').onclick = () => {
+    const ad = cekilis.ad.toLocaleUpperCase('tr-TR');
+    $('purgeTitle').textContent = ad + ' çekilişinin kaydını sil';
+    $('purgeText').textContent = ad + ' çekilişinin Excel’i, kilidi ve sonucu sunucudan silinir; çekiliş baştan başlar. Diğer çekiliş etkilenmez. Aynı Excel yeniden yüklenirse daha önce kullanıldığı sonuç dosyasına yazılır.';
+    $('purgePass').value = '';
+    $('purgeMsg').textContent = '';
+    $('purgeBox').hidden = false;
+    $('purgePass').focus();
+  };
+  $('purgeCancel').onclick = closePurge;
+  $('purgeBox').addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); closePurge(); } });
+  $('purgeForm').onsubmit = async event => {
+    event.preventDefault();
+    const parola = $('purgePass').value;
+    if (!parola) { $('purgeMsg').textContent = 'Sıfırlama parolasını yazın.'; $('purgePass').focus(); return; }
+    $('purgeGo').disabled = true;
+    try {
+      const state = await api('/api/sil', { method: 'POST', body: JSON.stringify({ parola }) });
+      closePurge();
+      forgetCeremony();
+      applyState(state);
+      renderReport();
+      renderPrep();
+      $('startNote').textContent = cekilis.ad + ' çekilişinin kaydı silindi. Yeni Excel yüklenebilir.';
+    } catch (error) {
+      $('purgeMsg').textContent = error.message;
+      $('purgePass').value = '';
+      $('purgePass').focus();
+    } finally {
+      $('purgeGo').disabled = false;
+    }
   };
   setInterval(() => {
     if (role !== 'izleyici' || $('wrap').hidden) return;
@@ -1740,6 +1783,18 @@ function boot() {
       const before = opened.join(',');
       const beforeCur = cur;
       applyState(state);
+      // Kayıt başka bir ekranda silindiyse izleyici ekranı eski sonucu göstermeye devam etmez.
+      if (session && !state.session) {
+        forgetCeremony();
+        closeIntro();
+        closeCelebration();
+        $('sum').hidden = true;
+        $('wrap').hidden = true;
+        $('prep').hidden = false;
+        renderPrep();
+        $('startNote').textContent = 'Çekiliş kaydı silindi.';
+        return;
+      }
       if (session && (before !== (state.opened || []).join(',') || beforeCur !== state.cur)) showPrize();
     }).catch(() => {});
   }, 2000);

@@ -233,6 +233,13 @@
   .cks:has(input:checked)::after { content:"✓"; position:absolute; top:7px; right:9px; width:20px; height:20px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:900; color:#071430; background:#f2c14e; }
   .cks:has(input:checked) .ad { color:#ffe39a; }
   .cks:has(input:focus-visible) { outline:2px solid #fff; outline-offset:2px; }
+  .sifirla { position:fixed; inset:0; z-index:70; display:grid; place-items:center; padding:24px; background:rgba(2,6,18,.72); }
+  .sifirlaKart { width:min(480px,100%); display:grid; gap:12px; padding:24px; border-radius:16px; background:#10244f; border:1px solid rgba(232,70,58,.6); box-shadow:0 30px 80px rgba(0,0,0,.5); }
+  .sifirlaKart h3 { font-size:18px; color:#ff9b8a; letter-spacing:.04em; }
+  .sifirlaKart p { color:#c8d6f0; line-height:1.5; font-size:14px; }
+  .sifirlaKart .msg { font-size:14px; min-height:18px; }
+  .sifirlaKart .btns { justify-content:flex-end; }
+  .b.sil { color:#fff; background:linear-gradient(180deg,#ff9b8a,#e8463a); border:none; font-weight:800; }
   .rozet { display:inline-block; vertical-align:middle; margin-left:10px; padding:5px 12px; border-radius:99px; font-size:13px; letter-spacing:.16em; font-weight:800; color:#071430; background:linear-gradient(180deg,#ffe39a,#f2c14e); }
   /* Tavandan sarkan yılbaşı süsleri. */
   .susler { position:absolute; left:0; right:0; top:0; height:0; z-index:3; pointer-events:none; }
@@ -387,6 +394,18 @@
     <button class="go" id="tostage" type="button">SAHNEYE GEÇ</button>
     <button class="b" id="purge" type="button" hidden>Kaydı sil</button>
   </div>
+</div>
+<div class="sifirla" id="purgeBox" hidden role="dialog" aria-modal="true" aria-labelledby="purgeTitle">
+  <form class="sifirlaKart" id="purgeForm" autocomplete="off">
+    <h3 id="purgeTitle">Kaydı sil</h3>
+    <p id="purgeText"></p>
+    <input class="in" id="purgePass" type="password" autocomplete="new-password" placeholder="Sıfırlama parolası">
+    <div class="msg" id="purgeMsg" role="alert"></div>
+    <div class="btns">
+      <button class="b" id="purgeCancel" type="button">Vazgeç</button>
+      <button class="b sil" id="purgeGo" type="submit">KAYDI SİL</button>
+    </div>
+  </form>
 </div>
 <div class="toast" id="toast" hidden><span id="toastText"></span><button class="b" id="toastBtn" type="button">Geri al</button></div>
 <script src="raffle.bundle.js?v=29"></script>
