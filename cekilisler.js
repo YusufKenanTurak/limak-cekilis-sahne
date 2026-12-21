@@ -17,8 +17,10 @@ const CEKILISLER = [
       ['Limak Atlantis Deluxe Hotel Çekilişi', 'Limak Atlantis Deluxe Hotel & Resort · 3 Gece', 1],
       ['Limak Lara Deluxe Hotel Çekilişi', 'Limak Lara Deluxe Hotel & Resort · 3 Gece', 1],
       ['Limak Eurasia Luxury Hotel Spa Çekilişi', "Limak Eurasia Luxury Hotel 5'li Spa Paketi", 1],
-      ['Yarım Altın Çekilişi', 'Yarım Altın', 2],
-      ['Boyner Hediye Çeki Çekilişi', 'Boyner 25.000 TL Hediye Çeki', 2],
+      ['Yarım Altın Çekilişi 1', 'Yarım Altın', 1],
+      ['Yarım Altın Çekilişi 2', 'Yarım Altın', 1],
+      ['Boyner Hediye Çeki Çekilişi 1', 'Boyner 25.000 TL Hediye Çeki', 1],
+      ['Boyner Hediye Çeki Çekilişi 2', 'Boyner 25.000 TL Hediye Çeki', 1],
       ['iPhone 17 Pro Çekilişi', 'iPhone 17 Pro', 1]
     ],
     notlar: []
@@ -28,23 +30,27 @@ const CEKILISLER = [
     ad: 'Ankara',
     sema: 'sahne_ankara',
     sonEtiket: 'SON ÖDÜL',
-    // Sıra, hediye listesindeki sıra numarasıdır. Toplam 14 hediye.
+    // Sıra, hediye listesindeki sıra numarasıdır. Her hediye ayrı çekiliştir: 14 çekiliş, 14 hediye.
+    // Bantta ve altındaki satırda hediye kartlarındaki yazı birebir kullanılır ("Iphone" yazımı dahil).
     oduller: [
       ['Limak Limra Hotel & Resort Çekilişi', 'Limak Limra Hotel & Resort · 2 Yetişkin 3 Gece', 1],
       ['Limak Atlantis Deluxe Hotel Çekilişi', 'Limak Atlantis Deluxe Hotel & Resort · 2 Yetişkin 3 Gece', 1],
       ['Limak Lara Deluxe Hotel Çekilişi', 'Limak Lara Deluxe Hotel & Resort · 2 Yetişkin 3 Gece', 1],
       ['Limak Arcadia Sport Resort Çekilişi', 'Limak Arcadia Sport Resort · 2 Yetişkin 3 Gece', 1],
       ['Limak Eurasia Luxury Hotel Çekilişi', 'Limak Eurasia Luxury Hotel · 2 Yetişkin 2 Gece', 1],
-      ['Tam Altın Çekilişi', 'Tam Altın', 2],
-      ['Cep Telefonu Çekilişi', ['iPhone 17 Pro', 'iPhone 17 Pro Max']],
-      ['Televizyon Çekilişi', 'Televizyon · LG 75QNED70B6 75 inç', 1],
-      ['Boyner Hediye Çeki Çekilişi', 'Boyner Hediye Çeki · 25.000 TL', 3],
-      ['Masaj Paketi Çekilişi', "Masaj Paketi (5'li)", 1]
+      ['Tam Altın Çekilişi 1', 'Tam Altın', 1],
+      ['Tam Altın Çekilişi 2', 'Tam Altın', 1],
+      ['Iphone 17 Pro Çekilişi', 'Iphone 17 Pro', 1],
+      ['Iphone 17 Pro Max Çekilişi', 'Iphone 17 Pro Max', 1],
+      ['Televizyon Çekilişi', 'Televizyon', 1],
+      ['Boyner Hediye Çeki Çekilişi 1', 'Boyner Hediye Çeki · 25.000 TL', 1],
+      ['Boyner Hediye Çeki Çekilişi 2', 'Boyner Hediye Çeki · 25.000 TL', 1],
+      ['Boyner Hediye Çeki Çekilişi 3', 'Boyner Hediye Çeki · 25.000 TL', 1],
+      ['Masaj Paketi Çekilişi', 'Masaj Paketi (5’li)', 1]
     ],
-    // Hediye kartlarının alt köşesindeki notlar. Desen hediye adında aranır.
+    // Hediye kartlarının alt köşesindeki notlar, kartlarda yazdığı gibi. Desen hediye adında aranır.
     notlar: [
-      ['limra', 'Yaz sezonu ve bayram tatilleri dışında geçerlidir. Hediye sahibi dışında birine devredilemez. Rezervasyon öncesi İnsan Kaynakları ile iletişime geçiniz.'],
-      ['atlantis|lara|arcadia', OTEL_NOTU],
+      ['limra|atlantis|lara|arcadia', OTEL_NOTU],
       ['eurasia', 'Otel müsaitlik durumu hakkında teyit alınmalıdır. Rezervasyon öncesi İnsan Kaynakları ile iletişime geçiniz.'],
       ['iphone', 'Detaylar için Bilgi Teknolojileri ekibi ile temasa geçiniz.']
     ]

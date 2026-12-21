@@ -27,29 +27,33 @@ test('iki çekiliş var; İstanbul eski şemada kalır, Ankara ayrı şemadadır
   assert.equal(cekilisBul('ankara').ad, 'Ankara');
 });
 
-test('Ankara hediyeleri listedeki sıra ve adetle gelir: 10 çekiliş, 14 hediye', () => {
+test('Ankara hediyeleri listedeki sırayla, her biri ayrı çekiliş: 14 çekiliş, 14 hediye', () => {
   const prizes = varsayilanOduller('ankara');
-  assert.equal(prizes.length, 10);
-  assert.equal(prizes.reduce((sum, prize) => sum + (prize.slots ? prize.slots.length : prize.count), 0), 14);
-  const rows = prizes.map(prize => [prize.slots ? prize.slots.join(' + ') : prize.prize, prize.slots ? prize.slots.length : prize.count]);
-  assert.deepEqual(rows, [
-    ['Limak Limra Hotel & Resort · 2 Yetişkin 3 Gece', 1],
-    ['Limak Atlantis Deluxe Hotel & Resort · 2 Yetişkin 3 Gece', 1],
-    ['Limak Lara Deluxe Hotel & Resort · 2 Yetişkin 3 Gece', 1],
-    ['Limak Arcadia Sport Resort · 2 Yetişkin 3 Gece', 1],
-    ['Limak Eurasia Luxury Hotel · 2 Yetişkin 2 Gece', 1],
-    ['Tam Altın', 2],
-    ['iPhone 17 Pro + iPhone 17 Pro Max', 2],
-    ['Televizyon · LG 75QNED70B6 75 inç', 1],
-    ['Boyner Hediye Çeki · 25.000 TL', 3],
-    ["Masaj Paketi (5'li)", 1]
+  assert.equal(prizes.length, 14);
+  assert.ok(prizes.every(prize => prize.count === 1 && !prize.slots));
+  assert.equal(new Set(prizes.map(prize => prize.title)).size, 14);
+  assert.deepEqual(prizes.map(prize => [prize.title, prize.prize]), [
+    ['Limak Limra Hotel & Resort Çekilişi', 'Limak Limra Hotel & Resort · 2 Yetişkin 3 Gece'],
+    ['Limak Atlantis Deluxe Hotel Çekilişi', 'Limak Atlantis Deluxe Hotel & Resort · 2 Yetişkin 3 Gece'],
+    ['Limak Lara Deluxe Hotel Çekilişi', 'Limak Lara Deluxe Hotel & Resort · 2 Yetişkin 3 Gece'],
+    ['Limak Arcadia Sport Resort Çekilişi', 'Limak Arcadia Sport Resort · 2 Yetişkin 3 Gece'],
+    ['Limak Eurasia Luxury Hotel Çekilişi', 'Limak Eurasia Luxury Hotel · 2 Yetişkin 2 Gece'],
+    ['Tam Altın Çekilişi 1', 'Tam Altın'],
+    ['Tam Altın Çekilişi 2', 'Tam Altın'],
+    ['Iphone 17 Pro Çekilişi', 'Iphone 17 Pro'],
+    ['Iphone 17 Pro Max Çekilişi', 'Iphone 17 Pro Max'],
+    ['Televizyon Çekilişi', 'Televizyon'],
+    ['Boyner Hediye Çeki Çekilişi 1', 'Boyner Hediye Çeki · 25.000 TL'],
+    ['Boyner Hediye Çeki Çekilişi 2', 'Boyner Hediye Çeki · 25.000 TL'],
+    ['Boyner Hediye Çeki Çekilişi 3', 'Boyner Hediye Çeki · 25.000 TL'],
+    ['Masaj Paketi Çekilişi', 'Masaj Paketi (5’li)']
   ]);
-  for (const prize of prizes) assert.match(prize.title, /Çekilişi$/);
+  for (const prize of prizes) assert.match(prize.title, /Çekilişi( \d)?$/);
   assert.equal(cekilisBul('ankara').sonEtiket, 'SON ÖDÜL');
   assert.equal(cekilisBul('istanbul').sonEtiket, 'BÜYÜK ÖDÜL');
 });
 
-test('İstanbul hediyeleri programdaki hâliyle kalır', () => {
+test('İstanbul hediyeleri programdaki hediyeler, her biri ayrı çekiliş', () => {
   const prizes = varsayilanOduller('istanbul');
   assert.deepEqual(prizes.map(prize => [prize.title, prize.prize, prize.count, prize.slots]), [
     ['Limak Limra Hotel & Resort Çekilişi', 'Limak Limra Hotel & Resort · 3 Gece', 1, null],
@@ -57,8 +61,10 @@ test('İstanbul hediyeleri programdaki hâliyle kalır', () => {
     ['Limak Atlantis Deluxe Hotel Çekilişi', 'Limak Atlantis Deluxe Hotel & Resort · 3 Gece', 1, null],
     ['Limak Lara Deluxe Hotel Çekilişi', 'Limak Lara Deluxe Hotel & Resort · 3 Gece', 1, null],
     ['Limak Eurasia Luxury Hotel Spa Çekilişi', "Limak Eurasia Luxury Hotel 5'li Spa Paketi", 1, null],
-    ['Yarım Altın Çekilişi', 'Yarım Altın', 2, null],
-    ['Boyner Hediye Çeki Çekilişi', 'Boyner 25.000 TL Hediye Çeki', 2, null],
+    ['Yarım Altın Çekilişi 1', 'Yarım Altın', 1, null],
+    ['Yarım Altın Çekilişi 2', 'Yarım Altın', 1, null],
+    ['Boyner Hediye Çeki Çekilişi 1', 'Boyner 25.000 TL Hediye Çeki', 1, null],
+    ['Boyner Hediye Çeki Çekilişi 2', 'Boyner 25.000 TL Hediye Çeki', 1, null],
     ['iPhone 17 Pro Çekilişi', 'iPhone 17 Pro', 1, null]
   ]);
   // Her çağrı yeni bir kopya verir; ekrandaki düzenleme tanımı bozmaz.
@@ -67,14 +73,18 @@ test('İstanbul hediyeleri programdaki hâliyle kalır', () => {
 });
 
 test('kart notları yalnız ilgili çekilişte ve ilgili hediyede çıkar', () => {
-  assert.match(hediyeNotu('ankara', 'Limak Limra Hotel & Resort · 2 Yetişkin 3 Gece'), /devredilemez/);
-  assert.match(hediyeNotu('ankara', 'Limak Lara Deluxe Hotel & Resort · 2 Yetişkin 3 Gece'), /^Yaz sezonu ve bayram tatilleri dışında geçerlidir\./);
-  assert.doesNotMatch(hediyeNotu('ankara', 'Limak Lara Deluxe Hotel & Resort · 2 Yetişkin 3 Gece'), /devredilemez/);
-  assert.match(hediyeNotu('ankara', 'Limak Eurasia Luxury Hotel · 2 Yetişkin 2 Gece'), /müsaitlik/);
-  assert.match(hediyeNotu('ankara', 'iPhone 17 Pro iPhone 17 Pro Max'), /Bilgi Teknolojileri/);
+  // Notlar hediye kartlarındaki yazıyla birebir aynıdır.
+  const otel = 'Yaz sezonu ve bayram tatilleri dışında geçerlidir. Rezervasyon öncesi İnsan Kaynakları ile iletişime geçiniz.';
+  for (const hotel of ['Limra Hotel & Resort', 'Atlantis Deluxe Hotel & Resort', 'Lara Deluxe Hotel & Resort', 'Arcadia Sport Resort']) {
+    assert.equal(hediyeNotu('ankara', 'Limak ' + hotel + ' · 2 Yetişkin 3 Gece'), otel);
+  }
+  assert.equal(hediyeNotu('ankara', 'Limak Eurasia Luxury Hotel · 2 Yetişkin 2 Gece'), 'Otel müsaitlik durumu hakkında teyit alınmalıdır. Rezervasyon öncesi İnsan Kaynakları ile iletişime geçiniz.');
+  assert.equal(hediyeNotu('ankara', 'Iphone 17 Pro'), 'Detaylar için Bilgi Teknolojileri ekibi ile temasa geçiniz.');
+  assert.equal(hediyeNotu('ankara', 'Iphone 17 Pro Max'), 'Detaylar için Bilgi Teknolojileri ekibi ile temasa geçiniz.');
+  assert.equal(hediyeNotu('ankara', 'Televizyon'), '');
   assert.equal(hediyeNotu('ankara', 'Tam Altın'), '');
   assert.equal(hediyeNotu('ankara', 'Boyner Hediye Çeki · 25.000 TL'), '');
-  assert.equal(hediyeNotu('ankara', "Masaj Paketi (5'li)"), '');
+  assert.equal(hediyeNotu('ankara', 'Masaj Paketi (5’li)'), '');
   assert.equal(hediyeNotu('istanbul', 'Limak Limra Hotel & Resort · 3 Gece'), '');
   assert.equal(hediyeNotu('izmir', 'Limak Limra'), '');
 });
@@ -331,10 +341,10 @@ test('Ankara ve İstanbul çekilişleri birbirinin kaydını görmez, ikisi de d
   try {
     const ankara = await ceremony(client, 'ankara', ankaraBytes, ankaraPrizes);
     assert.deepEqual(ankara.proof.cekilis, { id: 'ankara', ad: 'Ankara' });
-    assert.equal(ankara.proof.results.length, 10);
-    assert.equal(ankara.proof.results.reduce((sum, prize) => sum + prize.winners.length, 0), 14);
-    const phones = ankara.proof.results.find(prize => prize.title === 'Cep Telefonu Çekilişi');
-    assert.deepEqual(phones.winners.map(winner => winner.prize), ['iPhone 17 Pro', 'iPhone 17 Pro Max']);
+    assert.equal(ankara.proof.results.length, 14);
+    assert.ok(ankara.proof.results.every(prize => prize.winners.length === 1));
+    assert.deepEqual(ankara.proof.results.filter(prize => /Iphone/.test(prize.prize)).map(prize => prize.winners[0].prize), ['Iphone 17 Pro', 'Iphone 17 Pro Max']);
+    assert.equal(ankara.proof.results.filter(prize => prize.prize === 'Boyner Hediye Çeki · 25.000 TL').length, 3);
     const winners = ankara.proof.results.flatMap(prize => prize.winners.map(winner => winner.name));
     assert.equal(new Set(winners).size, 14, 'bir kişi bir ödül alır');
 
@@ -349,7 +359,7 @@ test('Ankara ve İstanbul çekilişleri birbirinin kaydını görmez, ikisi de d
 
     const istanbul = await ceremony(client, 'istanbul', istanbulBytes, istanbulPrizes);
     assert.deepEqual(istanbul.proof.cekilis, { id: 'istanbul', ad: 'İstanbul' });
-    assert.equal(istanbul.proof.results.length, 8);
+    assert.equal(istanbul.proof.results.length, 10);
     assert.notEqual(istanbul.proof.excelSha256, ankara.proof.excelSha256);
     // İki kayıt ayrı durur; birinin çekilişi diğerini değiştirmez.
     assert.equal(stores.ankara.read().ceremony.proof.excelSha256, ankara.proof.excelSha256);
@@ -367,7 +377,7 @@ test('Ankara ve İstanbul çekilişleri birbirinin kaydını görmez, ikisi de d
     // İzleyici yalnız girdiği çekilişin sahnesini görür.
     const viewer = client();
     const seen = await login(viewer, 'izleyici', 'ankara');
-    assert.equal(seen.session.results.length, 10);
+    assert.equal(seen.session.results.length, 14);
     assert.equal(seen.people.length, 0);
 
     // Hesapsız doğrulama iki sonuç dosyasında da aynı algoritmayla geçer.

@@ -187,7 +187,9 @@ Giriş ekranı önce hangi çekilişin yapılacağını sorar. Seçim yapılmada
 
 Her çekilişin Excel’i, hariç listesi, kilit ve onay zinciri, olay kaydı, sonuç dosyası ve saklama süresi kendi şemasındadır. Bir çekilişin silinmesi veya süresinin dolması diğerini etkilemez. Sonuç dosyasında `cekilis` alanı hangi çekilişe ait olduğunu yazar; indirilen dosyanın adı `cekilis-sonuc-ankara.json` veya `cekilis-sonuc-istanbul.json` olur. Doğrulama sayfası ikisini de aynı algoritmayla doğrular.
 
-Varsayılan ödüller `cekilisler.js` içindedir. Ankara listesi hediye listesindeki sıradadır: dört otel (2 yetişkin 3 gece), Limak Eurasia Luxury Hotel (2 yetişkin 2 gece), 2 tam altın, iPhone 17 Pro ve iPhone 17 Pro Max, LG 75QNED70B6 televizyon, 3 Boyner hediye çeki ve 5’li masaj paketi; toplam 14 hediye. Hazırlık ekranında `Ödülleri ilk haline döndür` seçili çekilişin listesine döner.
+Varsayılan ödüller `cekilisler.js` içindedir. Her hediye ayrı çekiliştir; aynı hediyeden birden fazla varsa çekilişler numaralanır (Tam Altın Çekilişi 1, 2). Ankara listesi hediye listesindeki sıradadır: dört otel (2 yetişkin 3 gece), Limak Eurasia Luxury Hotel (2 yetişkin 2 gece), 2 tam altın, Iphone 17 Pro, Iphone 17 Pro Max, televizyon, 3 Boyner hediye çeki ve 5’li masaj paketi; 14 çekiliş, 14 hediye. Ankara’da bant ve altındaki satır hediye kartlarındaki yazıyla birebir aynıdır. İstanbul’da 10 çekiliş vardır. iPhone 17 Pro Max için `web/odul-gorselleri/01-iphone-17-pro-max.mp4` konursa o oynar; dosya yoksa iPhone 17 Pro filmi oynar.
+
+Ödüller kilitten önce sunucuya kaydedildiyse yeni liste kendiliğinden gelmez. Hazırlık ekranında `Ödülleri ilk haline döndür` düğmesine basın. Hazırlık ekranında `Ödülleri ilk haline döndür` seçili çekilişin listesine döner.
 
 ## Güncelleme
 

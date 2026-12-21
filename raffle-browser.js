@@ -40,6 +40,11 @@ function cardParts(text) {
   if (!detail && /^iphone\b/i.test(name)) detail = 'Cep Telefonu';
   return { name, detail };
 }
+// Görsel eşleştirme anahtarı. Türkçe küçük harfte "Iphone" → "ıphone" olur; iki yazım da aranır.
+function mediaKey(text) {
+  const lower = String(text || '').toLocaleLowerCase('tr-TR');
+  return lower.includes('ı') ? lower + ' ' + lower.replace(/ı/g, 'i') : lower;
+}
 function prizeCount(prize) {
   if (prize && Array.isArray(prize.slots) && prize.slots.length > 1) return prize.slots.length;
   return Math.max(1, Number(prize && prize.count) || 1);
@@ -713,11 +718,13 @@ function boot() {
     return { kind: 'image', src: src };
   }
   function prizeMedia(prize) {
-    const name = String(prize && prize.prize || '').toLocaleLowerCase('tr-TR');
+    const name = mediaKey(prize && prize.prize);
     if (/ipad|tablet/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/02-ipad.mp4', ar: '646/1080', bg: '#fff' };
     if (/airpods/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/03-airpods.mp4', ar: '1800/1050', bg: '#ececee', fade: true };
     if (/kahve|philips/.test(name)) return { kind: 'film', src: 'odul-gorselleri/04-kahve.mp4', ar: '16/9', end: 19.9 };
     if (/dyson/.test(name)) return { kind: 'film', src: 'odul-gorselleri/05-dyson.mp4', ar: '1098/618' };
+    // Pro Max kendi filmini arar; dosya yoksa aynı gövdeli iPhone 17 Pro filmi oynar.
+    if (/iphone\s*17\s*pro\s*max/.test(name)) return { kind: 'film', src: 'odul-gorselleri/01-iphone-17-pro-max.mp4', alt: 'odul-gorselleri/01-iphone-17-pro.mp4?v=5', ar: '16/9' };
     if (/iphone\s*17\s*pro/.test(name)) return { kind: 'film', src: 'odul-gorselleri/01-iphone-17-pro.mp4?v=5', ar: '16/9' };
     if (/iphone\s*duo|katlan/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/01-iphone-duo.mp4', ar: '966/640', bg: '#fff' };
     if (/iphone/.test(name)) return { kind: 'apple', src: 'odul-gorselleri/01-iphone-17-1080.mp4', ar: '1/1', bg: '#fff' };
@@ -772,6 +779,7 @@ function boot() {
     const name = String(prize || '');
     if (/spa/i.test(name)) return 'SPA';
     if (/masaj/i.test(name)) return 'MASAJ';
+    if (/boyner/i.test(name)) return (cardParts(name).detail || 'HEDİYE ÇEKİ').toLocaleUpperCase('tr-TR');
     const nights = name.match(/(\d+)\s*gece/i);
     if (nights) return nights[1] + ' GECE';
     if (/gece|hotel|resort/i.test(name)) return '3 GECE';
@@ -782,9 +790,9 @@ function boot() {
   }
   function shortLabel(prize) {
     const name = String(prize || '');
-    if (/iphone\s*17\s*pro\s*max/i.test(name)) return 'iPhone 17 Pro Max';
-    if (/iphone\s*17\s*pro/i.test(name)) return 'iPhone 17 Pro';
-    if (/boyner/i.test(name)) return 'Boyner ' + (cardParts(name).detail || 'Hediye Çeki');
+    if (/iphone\s*17\s*pro\s*max/i.test(name)) return name.match(/iphone/i)[0] + ' Pro Max';
+    if (/iphone\s*17\s*pro/i.test(name)) return name.match(/iphone/i)[0] + ' 17 Pro';
+    if (/boyner/i.test(name)) return 'Boyner Çeki';
     if (/spa/i.test(name)) return "5'li Spa Paketi";
     const hotel = name.match(/^Limak\s+(\S+)\s.*(Hotel|Resort)/i);
     if (hotel) return hotel[1] + ' Otel';
@@ -986,9 +994,29 @@ function boot() {
     if (media.kind === 'apple' || media.kind === 'film') {
       if (media.ar) panel.style.setProperty('--ar', media.ar);
       if (media.bg) panel.style.setProperty('--bg', media.bg);
-      const video = takeVideo(media.src);
+      let video = null;
+      const start = (src, onFail) => {
+        video = takeVideo(src);
+        video.onerror = onFail;
+        if (media.end) {
+          const stopAt = () => {
+            if (!video.isConnected) return;
+            if (video.currentTime >= media.end) video.pause();
+            else requestAnimationFrame(stopAt);
+          };
+          video.onplay = () => requestAnimationFrame(stopAt);
+        } else video.onplay = null;
+        obj.replaceChildren(video);
+        if (video.error) onFail();
+        else {
+          video.pause();
+          try { video.currentTime = 0; } catch { /* İlk kare henüz yok. */ }
+          const current = video;
+          setTimeout(() => { if (current.isConnected) current.play().catch(() => {}); }, 900);
+        }
+      };
       const fail = () => {
-        if (!video.isConnected) return;
+        if (!video || !video.isConnected) return;
         panel.classList.remove('appleMode', 'filmMode', 'vfade');
         panel.style.removeProperty('--ar');
         panel.style.removeProperty('--bg');
@@ -997,26 +1025,16 @@ function boot() {
         $('prKicker').hidden = !fallbackKicker;
         paintCard($('prName'), $('prDetail'), giftCard(prize));
         obj.replaceChildren();
-        const fallback = stillMedia(String(prize.prize || '').toLocaleLowerCase('tr-TR'));
+        const fallback = stillMedia(mediaKey(prize.prize));
         if (fallback.kind === 'photo') panel.classList.add('photoMode');
         placeStill(obj, fallback, prize);
       };
-      video.onerror = fail;
-      if (media.end) {
-        const stopAt = () => {
-          if (!video.isConnected) return;
-          if (video.currentTime >= media.end) video.pause();
-          else requestAnimationFrame(stopAt);
-        };
-        video.onplay = () => requestAnimationFrame(stopAt);
-      } else video.onplay = null;
-      obj.appendChild(video);
-      if (video.error) fail();
-      else {
+      const fallbackFilm = () => {
+        if (!video || !video.isConnected) return;
         video.pause();
-        try { video.currentTime = 0; } catch { /* İlk kare henüz yok. */ }
-        setTimeout(() => { if (video.isConnected) video.play().catch(() => {}); }, 900);
-      }
+        start(media.alt, fail);
+      };
+      start(media.src, media.alt ? fallbackFilm : fail);
     } else placeStill(obj, media, prize);
     goldRain(isGold(prize));
     panel.hidden = false;
@@ -1234,15 +1252,24 @@ function boot() {
     $('strip').replaceChildren();
     const list = session ? session.results : prizes;
     $('strip').hidden = list.length < 2;
+    $('strip').classList.toggle('cok', list.length > 12);
+    // Aynı hediyeden birden fazla çekiliş varsa çipte sıra yazar: Yarım Altın 1, Yarım Altın 2.
+    const labels = list.map(prize => (Array.isArray(prize.slots) && prize.slots.length > 1 || Number(prize.count) > 1) ? stageName(prize) : shortLabel(prize.prize));
+    const seen = {};
+    const numbered = labels.map(label => {
+      const total = labels.filter(other => other === label).length;
+      if (total < 2) return label;
+      seen[label] = (seen[label] || 0) + 1;
+      return label + ' ' + seen[label];
+    });
     list.forEach((prize, index) => {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'chip' + (index === cur && sel < 0 && (prizeDone(index) || introFor === cur) ? ' cur' : '') + (index === sel ? ' sel' : '');
       chip.title = stageName(prize);
       chip.onclick = () => pick(index);
-      const many = Array.isArray(prize.slots) && prize.slots.length > 1 || Number(prize.count) > 1;
       const n = document.createElement('div'); n.className = 'n'; n.textContent = kindLabel(prize.prize);
-      const t = document.createElement('div'); t.className = 't'; t.textContent = many ? stageName(prize) : shortLabel(prize.prize);
+      const t = document.createElement('div'); t.className = 't'; t.textContent = numbered[index];
       const w = document.createElement('div'); w.className = 'w'; w.textContent = shown(index).map(winner => winner.name).join(', ');
       chip.append(n, t, w);
       $('strip').appendChild(chip);
@@ -1737,4 +1764,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName, cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, mediaKey, cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };

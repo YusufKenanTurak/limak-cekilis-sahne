@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const { cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, DEFAULT_PRIZES } = require('./raffle-browser');
+const { mediaKey, cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, DEFAULT_PRIZES } = require('./raffle-browser');
 const { varsayilanOduller } = require('./cekilisler');
 
 test('hediye kartı gibi: bantta ad, altında beyaz satırda ayrıntı', () => {
@@ -35,6 +35,18 @@ test('aynı çekilişte iki ürün: hediye ekranında ikisi, sahnede sıradaki �
   assert.equal(prizeCount({ prize: 'Tam Altın' }), 1);
 });
 
+test('görsel eşleştirme Türkçe küçük harfte Iphone yazımını kaçırmaz', () => {
+  assert.equal(mediaKey('Iphone 17 Pro Max'), 'ıphone 17 pro max iphone 17 pro max');
+  assert.match(mediaKey('Iphone 17 Pro'), /iphone\s*17\s*pro/);
+  assert.match(mediaKey('Tam Altın'), /altın/);
+  assert.equal(mediaKey('iPhone 17 Pro'), 'iphone 17 pro');
+  assert.equal(mediaKey(undefined), '');
+  const source = fs.readFileSync('raffle-browser.js', 'utf8');
+  assert.equal(/toLocaleLowerCase\('tr-TR'\)\);\s*\n\s*if \(\/ipad/.test(source), false);
+  assert.match(source, /const name = mediaKey\(prize && prize\.prize\);/);
+  assert.match(source, /stillMedia\(mediaKey\(prize\.prize\)\)/);
+});
+
 test('bant üstü yazı: ara ödülde etiket yok, son ödülde etiket durur', () => {
   assert.equal(kickerText(false, { count: 1 }, 'BÜYÜK ÖDÜL'), '');
   assert.equal(kickerText(false, { count: 3 }, 'BÜYÜK ÖDÜL'), '');
@@ -48,6 +60,7 @@ test('iki çekilişin bütün hediyeleri kartlardaki yazıyla çıkar', () => {
   const istanbul = varsayilanOduller('istanbul').map(prize => giftCard(prize));
   assert.equal(DEFAULT_PRIZES.length, istanbul.length);
   assert.deepEqual(istanbul.slice(0, 4).map(card => card.detail), ['2 Yetişkin 3 Gece', '2 Yetişkin 3 Gece', '2 Yetişkin 3 Gece', '2 Yetişkin 3 Gece']);
+  // Ankara: hediye kartlarındaki bant yazısı ve altındaki satır birebir.
   const ankara = varsayilanOduller('ankara').map(prize => [giftCard(prize).name, giftCard(prize).detail]);
   assert.deepEqual(ankara, [
     ['Limak Limra Hotel & Resort', '2 Yetişkin 3 Gece'],
@@ -56,10 +69,14 @@ test('iki çekilişin bütün hediyeleri kartlardaki yazıyla çıkar', () => {
     ['Limak Arcadia Sport Resort', '2 Yetişkin 3 Gece'],
     ['Limak Eurasia Luxury Hotel', '2 Yetişkin 2 Gece'],
     ['Tam Altın', ''],
-    ['iPhone 17 Pro / iPhone 17 Pro Max', 'Cep Telefonu'],
-    ['Televizyon', 'LG 75QNED70B6 75 inç'],
+    ['Tam Altın', ''],
+    ['Iphone 17 Pro', 'Cep Telefonu'],
+    ['Iphone 17 Pro Max', 'Cep Telefonu'],
+    ['Televizyon', ''],
     ['Boyner Hediye Çeki', '25.000 TL'],
-    ['Masaj Paketi', "(5'li)"]
+    ['Boyner Hediye Çeki', '25.000 TL'],
+    ['Boyner Hediye Çeki', '25.000 TL'],
+    ['Masaj Paketi', '(5’li)']
   ]);
 });
 
@@ -123,5 +140,9 @@ test('iki ekran da hediyeyi en üstte sarı bantta, ayrıntıyı altında göste
   assert.match(source, /addEventListener\('resize', \(\) => \{ reelH = 0; fitBands\(\); \}\);/);
   assert.match(source, /hangOrnaments\(\);\s*prepareClaps\(\);/);
   assert.ok(fs.existsSync('web/odul-gorselleri/13-televizyon.png'));
+  // Pro Max kendi filmini arar, yoksa iPhone 17 Pro filmine, o da yoksa fotoğrafa düşer.
+  assert.match(source, /iphone\\s\*17\\s\*pro\\s\*max\/\.test\(name\)\) return \{ kind: 'film', src: 'odul-gorselleri\/01-iphone-17-pro-max\.mp4', alt: 'odul-gorselleri\/01-iphone-17-pro\.mp4\?v=5'/);
+  assert.match(source, /start\(media\.src, media\.alt \? fallbackFilm : fail\);/);
+  assert.match(source, /t\.textContent = numbered\[index\];/);
   assert.match(source, /\[\/televizyon\|\\btv\\b\|qned\/, '13-televizyon\.png\?v=4k'\]/);
 });
