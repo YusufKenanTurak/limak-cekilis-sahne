@@ -13,6 +13,9 @@ const { createApp } = require('./server/uygulama');
 const { memoryStore } = require('./server/depo');
 const draw = require('./public-draw');
 const toren = require('./server/toren');
+const browser = require('./raffle-browser');
+const { emptyState } = require('./server/depo');
+const { openDbStores } = require('./server/veritabani');
 
 function beacon(round, fill) {
   const signature = fill.repeat(48);
@@ -43,13 +46,14 @@ function audited() {
   return store;
 }
 
-async function start() {
-  const stores = { istanbul: audited(), ankara: audited() };
+async function start(extra) {
+  const stores = (extra && extra.stores) || { istanbul: audited(), ankara: audited() };
   const { server } = createApp({
     root: __dirname,
     stores,
+    home: extra && extra.home,
     users: ['yonetici', 'operator', 'onaylayan', 'izleyici'].map(name => userRecord(name, name, name, name + '-test')),
-    drand: { fetchImpl: fakeFetch, fetchBeacon: fakeBeacon, attempts: 1, waitMs: 0 }
+    drand: (extra && extra.drand) || { fetchImpl: fakeFetch, fetchBeacon: fakeBeacon, attempts: 1, waitMs: 0 }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;
@@ -184,7 +188,188 @@ test('ekranda yedek talihli düğmeleri, onay penceresi ve kayıtlı Excel', () 
   assert.match(source, /\['Çekiliş', 'Ödül', 'İsim', 'Durum'\]/);
   assert.match(source, /spare\.hidden = busy \|\| sel >= 0 \|\| !canReserve\(cur\);/);
   // Makara durmadan yedeğin adı kartta veya şeritte görünmez; dönerken sıradaki çekiliş düğmesi kapalı.
-  assert.match(source, /entry\.prize === index && entry !== pendingReserve/);
+  assert.match(source, /function reservesOf\(index\) \{ return reservesFor\(session, index, pendingReserve\); \}/);
   assert.match(source, /\$\('label'\)\.textContent = 'Yedek talihli';\s*pendingReserve = null;/);
   assert.match(source, /button\.hidden = reserving;/);
+});
+
+test('ekran ve sunucu yedek havuzunu ve ödül sahiplerini aynı hesaplar', async () => {
+  const { server, stores, as, drawn } = await start();
+  try {
+    await drawn('ankara');
+    const operator = await as('operator', 'ankara');
+    const first = (await operator('GET', '/api/oturum')).data.session;
+    await operator('POST', '/api/yedek', { json: { prize: 2, yerine: first.results[2].winners[0].label } });
+    const view = (await operator('GET', '/api/oturum')).data;
+    await operator('POST', '/api/yedek', { json: { prize: 2, yerine: view.session.yedekler[0].yedek.label } });
+    const session = (await operator('GET', '/api/oturum')).data.session;
+    const ceremony = stores.ankara.read().ceremony;
+    const opened = session.results.map(prize => prize.winners.length);
+    for (let index = 0; index < session.results.length; index++) {
+      assert.deepEqual(browser.holdersFor(session, opened, index).map(holder => holder.label), toren.holdersOf(ceremony, index).map(holder => holder.label), 'ödül ' + index);
+    }
+    assert.deepEqual(browser.reservePoolFor(session).map(person => person.name), toren.reservePool(ceremony).map(person => person.name));
+    // Her yedeğin çekildiği andaki havuz da aynı: makarada dönen isimler sunucunun havuzu.
+    assert.equal(browser.reservePoolFor(session, 0).length, session.yedekler[0].havuz);
+    assert.equal(browser.reservePoolFor(session, 1).length, session.yedekler[1].havuz);
+    // Açılmamış ödülde ekranda kimse görünmez; çekilmekte olan yedek de görünmez.
+    assert.deepEqual(browser.holdersFor(session, session.results.map(() => 0), 2), []);
+    assert.deepEqual(browser.holdersFor(session, opened, 2, session.yedekler[1]).map(holder => holder.label), [session.yedekler[0].yedek.label]);
+    assert.equal(browser.reservesFor(session, 2, session.yedekler[1]).length, 1);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('kazananlar Excel satırları: kazanan, gelmedi, yedek talihli', () => {
+  const session = {
+    results: [
+      { title: 'Otel Çekilişi', winners: [{ name: 'Ali Kaya', label: 'Ali Kaya', prize: 'Otel' }] },
+      { title: 'Altın Çekilişi', winners: [{ name: 'Ece Ak', label: 'Ece Ak', prize: 'Altın' }] }
+    ],
+    pool: [],
+    yedekler: [
+      { prize: 0, yerine: 'Ali Kaya', odul: 'Otel', round: 11, yedek: { name: 'Can Er', label: 'Can Er' } },
+      { prize: 0, yerine: 'Can Er', odul: 'Otel', round: 12, yedek: { name: 'Nur Tan', label: 'Nur Tan' } }
+    ]
+  };
+  assert.deepEqual(browser.winnerRows(session), [
+    ['Çekiliş', 'Ödül', 'İsim', 'Durum'],
+    ['Otel Çekilişi', 'Otel', 'Ali Kaya', 'Gelmedi'],
+    ['Otel Çekilişi', 'Otel', 'Can Er', 'Yedek talihli, gelmedi (Ali Kaya yerine, tur 11)'],
+    ['Otel Çekilişi', 'Otel', 'Nur Tan', 'Yedek talihli (Can Er yerine, tur 12)'],
+    ['Altın Çekilişi', 'Altın', 'Ece Ak', 'Kazanan']
+  ]);
+  assert.deepEqual(browser.winnerRows(null), [['Çekiliş', 'Ödül', 'İsim', 'Durum']]);
+  assert.deepEqual(browser.holdersFor(null, [], 0), []);
+  assert.deepEqual(browser.reservePoolFor(null), []);
+});
+
+test('aynı gelmeyen için aynı anda iki yedek isteği: yalnız biri çekilir', async () => {
+  const { server, stores, as, drawn } = await start();
+  try {
+    await drawn('ankara');
+    const one = await as('operator', 'ankara');
+    const two = await as('yonetici', 'ankara');
+    const label = (await one('GET', '/api/oturum')).data.session.results[0].winners[0].label;
+    const results = await Promise.all([one('POST', '/api/yedek', { json: { prize: 0, yerine: label } }), two('POST', '/api/yedek', { json: { prize: 0, yerine: label } })]);
+    assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
+    assert.equal(stores.ankara.read().ceremony.yedekler.length, 1);
+    assert.equal(stores.ankara.events.filter(event => event.tur === 'yedek').length, 1);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('drand turu alınamazsa yedek kaydedilmez, olay yazılmaz', async () => {
+  let down = false;
+  const flaky = async url => (down ? { ok: false, json: async () => ({}) } : fakeFetch(url));
+  const { server, stores, as, drawn } = await start({ drand: { fetchImpl: flaky, fetchBeacon: fakeBeacon, attempts: 1, waitMs: 0 } });
+  try {
+    await drawn('ankara');
+    down = true;
+    const operator = await as('operator', 'ankara');
+    const label = (await operator('GET', '/api/oturum')).data.session.results[0].winners[0].label;
+    const failed = await operator('POST', '/api/yedek', { json: { prize: 0, yerine: label } });
+    assert.ok(failed.status >= 500, String(failed.status));
+    assert.equal(stores.ankara.read().ceremony.yedekler, undefined);
+    assert.equal(stores.ankara.events.some(event => event.tur === 'yedek'), false);
+    down = false;
+    assert.equal((await operator('POST', '/api/yedek', { json: { prize: 0, yerine: label } })).status, 200);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('yedekler havuz bitene kadar hep farklı kişiye düşer, kimse iki kez kazanmaz', async () => {
+  const { server, stores, as, drawn } = await start();
+  try {
+    await drawn('ankara', 18);
+    const operator = await as('operator', 'ankara');
+    const session = (await operator('GET', '/api/oturum')).data.session;
+    const picked = [];
+    for (let index = 0; index < 4; index++) {
+      const result = await operator('POST', '/api/yedek', { json: { prize: index, yerine: session.results[index].winners[0].label } });
+      assert.equal(result.status, 200, JSON.stringify(result.data));
+      picked.push(result.data.session.yedekler.at(-1).yedek.name);
+      assert.equal(result.data.session.yedekler.at(-1).havuz, 4 - index);
+    }
+    const winners = session.results.flatMap(prize => prize.winners.map(winner => winner.name));
+    assert.equal(new Set(picked.concat(winners)).size, 18);
+    const none = await operator('POST', '/api/yedek', { json: { prize: 4, yerine: session.results[4].winners[0].label } });
+    assert.equal(none.status, 409);
+    assert.equal(stores.ankara.read().ceremony.yedekler.length, 4);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('kayıt silinince yedekler de gider; yeni törende yedek listesi boş başlar', async () => {
+  const { writeResetSecret } = require('./server/sifirlama');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sil-'));
+  writeResetSecret(home, '123Limak');
+  const { server, stores, as, drawn } = await start({ home });
+  try {
+    await drawn('ankara');
+    const operator = await as('operator', 'ankara');
+    const label = (await operator('GET', '/api/oturum')).data.session.results[0].winners[0].label;
+    assert.equal((await operator('POST', '/api/yedek', { json: { prize: 0, yerine: label } })).status, 200);
+    const admin = await as('yonetici', 'ankara');
+    assert.equal((await admin('POST', '/api/sil', { json: { parola: '123Limak' } })).status, 200);
+    assert.equal(stores.ankara.read().ceremony, null);
+    assert.equal((await operator('POST', '/api/yedek', { json: { prize: 0, yerine: label } })).status, 409);
+    await drawn('ankara');
+    assert.deepEqual((await operator('GET', '/api/oturum')).data.session.yedekler, []);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+function dbPool() {
+  const calls = [];
+  return {
+    calls,
+    query(sql, params) {
+      const text = String(sql);
+      calls.push({ text, params });
+      if (text.startsWith('SELECT durum')) return Promise.resolve({ rows: [{ durum: emptyState(90) }] });
+      return Promise.resolve({ rowCount: 1, rows: [] });
+    }
+  };
+}
+
+test('yedek veritabanında yalnız kendi çekilişinin şemasına yazılır: olay ve kayıt', async () => {
+  const pool = dbPool();
+  const stores = await openDbStores(pool, 90);
+  for (const store of Object.values(stores)) {
+    const append = store.appendAudit.bind(store);
+    store.events = [];
+    store.appendAudit = async batch => { store.events.push(...batch); await append(batch); };
+  }
+  const { server, as, drawn } = await start({ stores });
+  try {
+    await drawn('ankara');
+    const operator = await as('operator', 'ankara');
+    const label = (await operator('GET', '/api/oturum')).data.session.results[0].winners[0].label;
+    pool.calls.length = 0;
+    assert.equal((await operator('POST', '/api/yedek', { json: { prize: 0, yerine: label } })).status, 200);
+    const event = pool.calls.find(call => /INSERT INTO sahne_ankara\.olay/.test(call.text) && call.params[0] === 'yedek');
+    assert.ok(event, 'olay tablosuna yedek satırı');
+    assert.equal(JSON.parse(event.params[2]).govde.yerine, label);
+    const saved = pool.calls.find(call => /INSERT INTO sahne_ankara\.kayit/.test(call.text));
+    assert.equal(JSON.parse(saved.params[0]).ceremony.yedekler[0].yerine, label);
+    assert.equal(pool.calls.some(call => /\bsahne\.(olay|kayit)/.test(call.text)), false, 'İstanbul şemasına yazılmaz');
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('sahnede ana düğme ortada; yedek düğmesi yer kaplamaz', () => {
+  const html = fs.readFileSync('web/index.html', 'utf8');
+  assert.match(html, /footer \{ display:grid; grid-template-columns:minmax\(0,1fr\) auto minmax\(0,1fr\);/);
+  assert.match(html, /\.goRow \.go\.yd \{ position:absolute; right:calc\(100% \+ 1\.2vw\);/);
+  assert.match(html, /\.go\.yd\[hidden\] \{ display:none !important; \}/);
+  // Ana düğmenin gizliyken yer tutma davranışı korunur (çark dönerken düzen zıplamaz).
+  assert.match(html, /\.go\[hidden\] \{ visibility:hidden; display:inline-block !important; \}/);
 });

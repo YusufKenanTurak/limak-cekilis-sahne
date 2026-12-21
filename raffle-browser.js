@@ -92,6 +92,38 @@ function ornamentLayout(mode) {
     swing: kind === 'star' ? 2.2 : 1.4
   }));
 }
+// Yedek talihli hesapları; sunucudaki toren.holdersOf / reservePool ile aynı kural.
+function reservesFor(session, index, pending) {
+  return session && Array.isArray(session.yedekler) ? session.yedekler.filter(entry => entry.prize === index && entry !== pending) : [];
+}
+function holdersFor(session, opened, index, pending) {
+  if (!session || !session.results[index]) return [];
+  const list = session.results[index].winners.slice(0, (opened && opened[index]) || 0)
+    .map(winner => ({ name: winner.name, label: winner.label, prize: winner.prize, yedek: false }));
+  for (const entry of reservesFor(session, index, pending)) {
+    const slot = list.findIndex(holder => holder.label === entry.yerine);
+    if (slot >= 0) list[slot] = { name: entry.yedek.name, label: entry.yedek.label, prize: list[slot].prize, yedek: true };
+  }
+  return list;
+}
+function reservePoolFor(session, upTo) {
+  if (!session) return [];
+  const taken = new Set();
+  session.results.forEach(prize => prize.winners.forEach(winner => { taken.add(winner.name); taken.add(winner.label); }));
+  (session.yedekler || []).slice(0, upTo === undefined ? undefined : upTo).forEach(entry => { taken.add(entry.yedek.name); taken.add(entry.yedek.label); });
+  return session.pool.filter(person => !taken.has(person.name));
+}
+// Kazananlar Excel'i: asıl kazananlar ve yedekler, Durum sütunuyla.
+function winnerRows(session) {
+  const rows = [['Çekiliş', 'Ödül', 'İsim', 'Durum']];
+  if (!session) return rows;
+  session.results.forEach((prize, index) => {
+    const gone = label => reservesFor(session, index).some(entry => entry.yerine === label);
+    prize.winners.forEach(winner => rows.push([prize.title, winner.prize, winner.name, gone(winner.label) ? 'Gelmedi' : 'Kazanan']));
+    reservesFor(session, index).forEach(entry => rows.push([prize.title, entry.odul, entry.yedek.name, (gone(entry.yedek.label) ? 'Yedek talihli, gelmedi' : 'Yedek talihli') + ' (' + entry.yerine + ' yerine, tur ' + entry.round + ')']));
+  });
+  return rows;
+}
 function isGold(prize) {
   return /alt[ıi]n/i.test(String(prize && (prize.prize || prize.title) || ''));
 }
@@ -278,7 +310,7 @@ function boot() {
       if (box.childElementCount) return;
       ornamentLayout(box.dataset.mode).forEach(item => {
         const piece = document.createElement('i');
-        piece.className = 'sus ' + (item.kind === 'star' ? 'yildiz' : 'top');
+        piece.className = 'sus ' + (item.kind === 'star' ? 'yildiz' : 'kure');
         piece.style.left = item.left + '%';
         piece.style.setProperty('--len', item.len + 'vh');
         piece.style.setProperty('--size', item.size + 'vmin');
@@ -1245,29 +1277,14 @@ function boot() {
   }
   function nextUndrawn() { return firstUndrawn(); }
   // Yedek talihliler. Asıl sonuç değişmez; gelmeyen kişinin yerini yedek alır.
-  function reservesOf(index) {
-    return session && Array.isArray(session.yedekler) ? session.yedekler.filter(entry => entry.prize === index && entry !== pendingReserve) : [];
-  }
+  function reservesOf(index) { return reservesFor(session, index, pendingReserve); }
   function replaced(index, label) {
     return reservesOf(index).some(entry => entry.yerine === label);
   }
   // Ödülü şu an elinde tutanlar: açılmış kazananlar, gelmeyenin yerine yedekle.
-  function holders(index) {
-    const list = shown(index).map(winner => ({ name: winner.name, label: winner.label, prize: winner.prize, yedek: false }));
-    for (const entry of reservesOf(index)) {
-      const slot = list.findIndex(holder => holder.label === entry.yerine);
-      if (slot >= 0) list[slot] = { name: entry.yedek.name, label: entry.yedek.label, prize: list[slot].prize, yedek: true };
-    }
-    return list;
-  }
+  function holders(index) { return holdersFor(session, opened, index, pendingReserve); }
   // Sunucudaki havuzla aynı: bütün asıl kazananlar ve önceki yedekler çıkarılır.
-  function reservePool(upTo) {
-    if (!session) return [];
-    const taken = new Set();
-    session.results.forEach(prize => prize.winners.forEach(winner => { taken.add(winner.name); taken.add(winner.label); }));
-    (session.yedekler || []).slice(0, upTo === undefined ? undefined : upTo).forEach(entry => { taken.add(entry.yedek.name); taken.add(entry.yedek.label); });
-    return session.pool.filter(person => !taken.has(person.name));
-  }
+  function reservePool(upTo) { return reservePoolFor(session, upTo); }
   function canReserve(index) {
     return !!session && ['yonetici', 'operator'].includes(role) && prizeDone(index) && reservePool().length > 0;
   }
@@ -1723,11 +1740,7 @@ function boot() {
   $('exportPeople').onclick = () => download('katilimcilar.xlsx', excel.xlsxBytes('Katılımcılar', [['İsim', 'Soyisim'], ...people.map(person => [person.firstName, person.name.slice(person.firstName.length).trim()])]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   $('exportWinners').onclick = () => {
     if (!session) return;
-    const rows = [['Çekiliş', 'Ödül', 'İsim', 'Durum']];
-    session.results.forEach((prize, index) => {
-      prize.winners.forEach(winner => rows.push([prize.title, winner.prize, winner.name, replaced(index, winner.label) ? 'Gelmedi' : 'Kazanan']));
-      reservesOf(index).forEach(entry => rows.push([prize.title, entry.odul, entry.yedek.name, (replaced(index, entry.yedek.label) ? 'Yedek talihli, gelmedi' : 'Yedek talihli') + ' (' + entry.yerine + ' yerine, tur ' + entry.round + ')']));
-    });
+    const rows = winnerRows(session);
     download('kazananlar-' + cekilis.id + '.xlsx', excel.xlsxBytes('Kazananlar', rows), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   };
   $('clearpeople').onclick = async () => {
@@ -1964,4 +1977,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName, mediaKey, cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, mediaKey, reservesFor, holdersFor, reservePoolFor, winnerRows, cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };

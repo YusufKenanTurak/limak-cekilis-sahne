@@ -121,6 +121,9 @@ test('hediye ekranında süsler tavandan sarkar, topları bandın altında gör�
   }
   const html = fs.readFileSync('web/index.html', 'utf8');
   assert.equal(/\.sus\.(silver|blue)/.test(html), false, 'yalnız altın süs');
+  // Süs sınıfı bant kutusunun .top sınıfıyla çakışmaz (çakışınca top süsü bandın kurallarını alıyordu).
+  assert.equal(/\.sus\.top\b/.test(html), false);
+  assert.match(fs.readFileSync('raffle-browser.js', 'utf8'), /'yildiz' : 'kure'/);
   assert.deepEqual(ornamentLayout('hediye'), gift);
 });
 
