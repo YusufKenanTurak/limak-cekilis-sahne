@@ -187,9 +187,17 @@ Giriş ekranı önce hangi çekilişin yapılacağını sorar. Seçim yapılmada
 
 Her çekilişin Excel’i, hariç listesi, kilit ve onay zinciri, olay kaydı, sonuç dosyası ve saklama süresi kendi şemasındadır. Bir çekilişin silinmesi veya süresinin dolması diğerini etkilemez. Sonuç dosyasında `cekilis` alanı hangi çekilişe ait olduğunu yazar; indirilen dosyanın adı `cekilis-sonuc-ankara.json` veya `cekilis-sonuc-istanbul.json` olur. Doğrulama sayfası ikisini de aynı algoritmayla doğrular.
 
-Varsayılan ödüller `cekilisler.js` içindedir. Her hediye ayrı çekiliştir; aynı hediyeden birden fazla varsa çekilişler numaralanır (Tam Altın Çekilişi 1, 2). Ankara listesi hediye listesindeki sıradadır: dört otel (2 yetişkin 3 gece), Limak Eurasia Luxury Hotel (2 yetişkin 2 gece), 2 tam altın, Iphone 17 Pro, Iphone 17 Pro Max, televizyon, 3 Boyner hediye çeki ve 5’li masaj paketi; 14 çekiliş, 14 hediye. Ankara’da bant ve altındaki satır hediye kartlarındaki yazıyla birebir aynıdır. İstanbul’da 10 çekiliş vardır. iPhone 17 Pro Max için `web/odul-gorselleri/01-iphone-17-pro-max.mp4` konursa o oynar; dosya yoksa iPhone 17 Pro filmi oynar.
+Varsayılan ödüller `cekilisler.js` içindedir. Her hediye ayrı çekiliştir; aynı hediyeden birden fazla varsa çekilişler numaralanır (Tam Altın Çekilişi 1, 2). Ankara: dört otel (2 yetişkin 3 gece), Limak Eurasia Luxury Hotel (2 yetişkin 2 gece), 2 tam altın, Iphone 17 Pro, Iphone 17 Pro Max, LG 75 inç Televizyon, 3 adet 25.000 TL Boyner Hediye Çeki ve 5’li Masaj Paketi (Limak Ambassadore Hotel); 14 çekiliş. İstanbul: dört otel, 5’li Masaj Paketi (Limak Eurasia Hotel), 2 yarım altın, 2 Boyner çeki ve iPhone 17 Pro; 10 çekiliş. Hediye ekranında alt köşe bilgilendirme notu yoktur.
 
 Ödüller kilitten önce sunucuya kaydedildiyse yeni liste kendiliğinden gelmez. Hazırlık ekranında `Ödülleri ilk haline döndür` düğmesine basın. Hazırlık ekranında `Ödülleri ilk haline döndür` seçili çekilişin listesine döner.
+
+## Yedek talihli
+
+Kazanan sahneye gelmezse kutlama ekranındaki `YEDEK TALİHLİ` düğmesi onun yerine yedek çeker. Yanlışlıkla sıradaki çekilişe geçildiyse alttaki şeritten aynı ödül seçilip `SONUCU GÖSTER` denir; kutlama ekranında düğme yine çıkar. Sahnede çekilişi bitmiş bir ödüle dönüldüğünde de düğme görünür. Düğme yalnız `operator` ve `yonetici` hesaplarında vardır.
+
+Yedek, henüz hiçbir ödül almamış kişiler arasından çekilir: bütün asıl kazananlar (henüz açılmamış ödüllerinki dahil) ve daha önce çekilen yedekler havuzdan çıkarılır. Rastgelelik, düğmeye basıldıktan sonraki yeni drand turundan gelir; seçim imzalı `public-draw.js` algoritmasıyla bu küçültülmüş havuzda yapılır. Yedek de gelmezse onun yerine yeniden çekilebilir.
+
+Asıl sonuç ve `Sonuç dosyası` değişmez, doğrulanmaya devam eder. Her yedek, o çekilişin olay tablosuna `yedek` olayı olarak yazılır: gelmeyen kişi, yedek, havuz büyüklüğü, liste özeti, drand turu, rastgelelik, imza ve çeken hesap. Aynı bilgilerle `public-draw.js` içindeki `prepare` ve `winnersFromBeacon` aynı yedeği verir. Kazananlar Excel’inde `Durum` sütunu Kazanan, Gelmedi ve Yedek talihli satırlarını ayırır; `Tüm kazananlar` ekranında yedek yalnız çekildiyse görünür.
 
 ## Kaydı sil ve sıfırlama parolası
 

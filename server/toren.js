@@ -4,6 +4,7 @@ const { createSession } = require('../draw-session');
 const { sha256, sheetProtected, peopleFrom, listOf } = require('./kanit');
 const { appendEvent, proofSha256 } = require('./denetim');
 const kimlikMod = require('./kimlik');
+const publicDraw = require('../public-draw');
 
 const EDITORS = new Set(['yonetici', 'operator']);
 const APPROVERS = new Set(['yonetici', 'onaylayan']);
@@ -89,8 +90,72 @@ function publicSession(ceremony) {
     },
     results: ceremony.proof.results,
     pool: ceremony.pool || [],
-    excluded: []
+    excluded: [],
+    yedekler: ceremony.yedekler || []
   };
+}
+
+// Bir ödülü şu an elinde tutanlar: asıl kazananlar, gelmeyenin yerine çekilen yedeklerle değiştirilmiş.
+function holdersOf(ceremony, index) {
+  const prize = ceremony.proof.results[index];
+  const holders = prize.winners.map(winner => ({ name: winner.name, label: winner.label, prize: winner.prize }));
+  for (const entry of ceremony.yedekler || []) {
+    if (entry.prize !== index) continue;
+    const slot = holders.findIndex(holder => holder.label === entry.yerine);
+    if (slot >= 0) holders[slot] = { name: entry.yedek.name, label: entry.yedek.label, prize: holders[slot].prize };
+  }
+  return holders;
+}
+
+// Yedek talihli havuzu: çekiliş havuzundan bütün asıl kazananlar (henüz açılmamış ödüller dahil)
+// ve daha önce çekilen bütün yedekler çıkarılır. Bir kişi en fazla bir kez kazanır.
+function reservePool(ceremony) {
+  const taken = new Set();
+  for (const prize of ceremony.proof.results) for (const winner of prize.winners) { taken.add(winner.name); taken.add(winner.label); }
+  for (const entry of ceremony.yedekler || []) { taken.add(entry.yedek.name); taken.add(entry.yedek.label); }
+  return (ceremony.pool || []).filter(person => !taken.has(person.name)).map(person => ({ name: person.name }));
+}
+
+// Gelmeyen kazananın yerine yedek talihli. Asıl sonuç ve sonuç dosyası değişmez; yedek ayrıca
+// kaydedilir ve denetim zincirine (olay tablosu) yazılır. Rastgelelik istekten sonraki yeni drand
+// turundan gelir; seçim imzalı çekiliş algoritmasıyla (public-draw) küçültülmüş havuzda yapılır.
+async function reserve(state, user, body, latest, nextBeacon) {
+  if (!DRAWERS.has(user.role)) throw fail(403, 'Bu hesap yedek talihli çekemez.');
+  const ceremony = state.ceremony;
+  if (!ceremony || ceremony.status !== 'cekilis' || !ceremony.proof || ceremony.purgedAt) throw fail(409, 'Açık çekiliş yok.');
+  const index = Number(body && body.prize);
+  if (!Number.isInteger(index) || index < 0 || index >= ceremony.proof.results.length) throw fail(400, 'Ödül seçilmedi.');
+  const prize = ceremony.proof.results[index];
+  const holders = holdersOf(ceremony, index);
+  const absent = holders.find(holder => holder.label === String(body && body.yerine || ''));
+  if (!absent) throw fail(409, 'Bu kişi bu ödülün kazananı değil. Ekranı yenileyin.');
+  const pool = reservePool(ceremony);
+  if (!pool.length) throw fail(409, 'Yedek talihli çekilecek kişi kalmadı.');
+  const now = await latest();
+  const beacon = await nextBeacon(now.round + 1);
+  const title = 'Yedek talihli · ' + prize.title;
+  const record = await publicDraw.prepare(pool, [{ title, prize: absent.prize, count: 1 }], beacon);
+  const picked = (await publicDraw.winnersFromBeacon(record, beacon))[0].winners[0];
+  const entry = {
+    no: (ceremony.yedekler || []).length + 1,
+    prize: index,
+    title: prize.title,
+    odul: absent.prize,
+    yerine: absent.label,
+    yedek: { name: picked.name, label: picked.label },
+    havuz: pool.length,
+    listHash: record.listHash,
+    announcedRound: record.announcedRound,
+    round: beacon.round,
+    randomness: beacon.randomness,
+    signature: beacon.signature || '',
+    algorithm: record.algorithm,
+    by: user.username,
+    at: Date.now()
+  };
+  ceremony.yedekler = (ceremony.yedekler || []).concat(entry);
+  ceremony.denetim = appendEvent(ceremony.denetim, 'yedek', entry, entry.at);
+  return state;
 }
 
 async function view(user, state, identity) {
@@ -415,5 +480,6 @@ function identityOrThrow(root) {
 
 module.exports = {
   fail, view, sweep, putExcel, setPrizes, submitLock, approve, reopen, release, draw, progress,
-  clearDraft, clearExclusion, purge, setRetention, noteAccess, publicSession, identityOrThrow, known
+  clearDraft, clearExclusion, purge, setRetention, noteAccess, publicSession, identityOrThrow, known,
+  reserve, reservePool, holdersOf
 };

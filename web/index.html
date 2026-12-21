@@ -217,9 +217,6 @@
   .pr .top .dty { margin-top:1.4vh; font-size:4.2vh; font-family:"Segoe UI",system-ui,sans-serif; }
   .pr.appleMode .top .dty { color:#1d1d1f; text-shadow:none; }
   .sahneDty { margin-top:1vh; font-size:3vh; }
-  .prNot { position:absolute; left:3vw; bottom:4.5vh; z-index:5; max-width:27vw; font-size:1.75vh; line-height:1.4; color:rgba(255,255,255,.88); text-align:left; text-shadow:0 1px 8px rgba(0,0,0,.6); }
-  .prNot:empty { display:none; }
-  .pr.appleMode .prNot { color:#3a3a3c; text-shadow:none; }
   /* Girişte çekiliş seçimi. */
   .secimSoru { margin-top:4px; font-size:13px; letter-spacing:.18em; color:#f2c14e; font-weight:800; text-transform:uppercase; }
   .secim { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
@@ -240,17 +237,32 @@
   .sifirlaKart .msg { font-size:14px; min-height:18px; }
   .sifirlaKart .btns { justify-content:flex-end; }
   .b.sil { color:#fff; background:linear-gradient(180deg,#ff9b8a,#e8463a); border:none; font-weight:800; }
+  /* Yedek talihli */
+  .goRow { display:flex; gap:1.2vw; justify-content:center; align-items:center; }
+  .go.yd { background:linear-gradient(180deg,#ffffff,#d9dfeb); color:#0b1d42; }
+  .cel .btnRow { position:absolute; left:50%; bottom:4vh; transform:translateX(-50%); z-index:3; display:flex; gap:1.4vw; }
+  .cel .btnRow .nx { position:static; transform:none; }
+  .b.yd { color:#0b1d42; background:linear-gradient(180deg,#ffe39a,#f2c14e); border:none; font-weight:800; }
+  .yedekKart { border-color:rgba(242,193,78,.7); }
+  .yedekKart h3 { color:#ffe39a; }
+  .yedekSec { display:grid; gap:8px; }
+  .yedekSec label { display:flex; gap:10px; align-items:center; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.2); cursor:pointer; }
+  .yedekSec label:has(input:checked) { border-color:#f2c14e; background:rgba(242,193,78,.14); }
+  .card.gelmedi { opacity:.55; border-style:dashed; }
+  .card.gelmedi .nm { text-decoration:line-through; text-decoration-thickness:.12em; }
+  .card.yedekCard { border-color:#fff; background:linear-gradient(160deg, rgba(255,255,255,.2), rgba(255,255,255,.05)); }
+  .card.yedekCard .no { color:#fff; }
+  .sumcard .w.gelmedi { opacity:.55; text-decoration:line-through; }
   .rozet { display:inline-block; vertical-align:middle; margin-left:10px; padding:5px 12px; border-radius:99px; font-size:13px; letter-spacing:.16em; font-weight:800; color:#071430; background:linear-gradient(180deg,#ffe39a,#f2c14e); }
   /* Tavandan sarkan yılbaşı süsleri. */
   .susler { position:absolute; left:0; right:0; top:0; height:0; z-index:3; pointer-events:none; }
   .wrap > .susler { z-index:1; }
-  .sus { position:absolute; top:0; width:var(--size); height:calc(var(--len) + var(--size)); margin-left:calc(var(--size) / -2); transform-origin:50% 0; animation:susSalla 4.6s ease-in-out infinite alternate; filter:drop-shadow(0 .9vmin 1.4vmin rgba(0,0,0,.35));
-    background:linear-gradient(180deg, #f6e7b4, #b8933e) no-repeat; background-size:calc(var(--size) * .3) calc(var(--size) * .17); background-position:50% calc(var(--len) - var(--size) * .1); }
-  .sus::before { content:""; position:absolute; left:50%; top:0; width:2px; margin-left:-1px; height:calc(var(--len) - var(--size) * .08); background:linear-gradient(180deg, rgba(255,236,170,.15), rgba(255,236,170,.8)); }
-  .sus::after { content:""; position:absolute; left:0; top:var(--len); width:var(--size); height:var(--size); border-radius:50%; background:radial-gradient(circle at 34% 30%, #fffbe8 0 5%, #ffe39a 16%, #f2c14e 46%, #a8740a 100%); }
-  .sus.silver::after { background:radial-gradient(circle at 34% 30%, #fff 0 6%, #eef2fa 18%, #b9c4d8 52%, #5c6a88 100%); }
-  .sus.blue::after { background:radial-gradient(circle at 34% 30%, #e8f0ff 0 5%, #7ea6ff 18%, #2d5fd6 52%, #0b2160 100%); }
-  .sus.yildiz::after { border-radius:0; clip-path:polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); background:linear-gradient(160deg, #fff6d0, #f2c14e 55%, #b8860b); }
+  .sus { position:absolute; top:0; width:var(--size); height:calc(var(--len) + var(--size)); margin-left:calc(var(--size) / -2); transform-origin:50% 0; animation:susSalla 5.2s ease-in-out infinite alternate; filter:drop-shadow(0 .8vmin 1.6vmin rgba(0,0,0,.45)); }
+  .sus::before { content:""; position:absolute; left:50%; top:0; width:1.5px; margin-left:-.75px; height:calc(var(--len) + var(--size) * .08); background:linear-gradient(180deg, rgba(214,180,98,.35), #d9b962); }
+  .sus::after { content:""; position:absolute; left:0; top:var(--len); width:var(--size); height:var(--size); }
+  .sus.top::after { border-radius:50%; background:radial-gradient(circle at 34% 28%, #fffaf0 0 5%, #f6e3b4 16%, #dcbc72 45%, #a98236 78%, #6e5420 100%); box-shadow:inset 0 0 0 1px rgba(255,240,200,.25); }
+  .sus.top { background:linear-gradient(180deg, #f3dfa6, #b38d40) no-repeat; background-size:calc(var(--size) * .26) calc(var(--size) * .14); background-position:50% calc(var(--len) - var(--size) * .1); }
+  .sus.yildiz::after { clip-path:polygon(50.0% 0.0%, 55.0% 38.0%, 71.9% 28.1%, 62.0% 45.0%, 100.0% 50.0%, 62.0% 55.0%, 71.9% 71.9%, 55.0% 62.0%, 50.0% 100.0%, 45.0% 62.0%, 28.1% 71.9%, 38.0% 55.0%, 0.0% 50.0%, 38.0% 45.0%, 28.1% 28.1%, 45.0% 38.0%); background:linear-gradient(150deg, #fff4cf 0%, #f0d48c 35%, #c99a3e 70%, #8f6a22 100%); }
   @keyframes susSalla { from { transform:rotate(calc(var(--swing) * -1)); } to { transform:rotate(var(--swing)); } }
   @media (prefers-reduced-motion:reduce) { .sus { animation:none; } }
 </style>
@@ -260,7 +272,6 @@
   <div class="susler" data-mode="sahne" aria-hidden="true"></div>
   <div class="stage">
     <header>
-      <div class="brand" id="stageBrand">LİMAK ONE</div>
       <h1 class="gizli" id="title"></h1>
       <div class="bant sahneBant"><div class="p" id="prize" data-max="5.2" data-min="2.6"></div></div>
       <div class="dty sahneDty" id="prizeDetail" hidden></div>
@@ -273,7 +284,7 @@
     </div>
     <footer>
       <div class="msg" id="msg"></div>
-      <button class="go" id="go" type="button">ÇEKİLİŞİ BAŞLAT</button>
+      <div class="goRow"><button class="go yd" id="yedek" type="button" hidden>YEDEK TALİHLİ</button><button class="go" id="go" type="button">ÇEKİLİŞİ BAŞLAT</button></div>
       <div class="tools">
         <button class="tbtn" id="fs" type="button">Tam ekran</button>
         <button class="tbtn" id="sumb" type="button">Tüm kazananlar</button>
@@ -286,7 +297,6 @@
     <div class="proofmini" id="proofLine"></div>
   </div>
   <div class="sum" id="sum" hidden>
-    <div class="brand">LİMAK ONE</div>
     <h2 id="sumTitle">Tüm kazananlar</h2>
     <div class="sumgrid" id="sumgrid"></div>
     <div class="btns">
@@ -300,7 +310,6 @@
   <div class="pr intro" id="pr" hidden>
     <div class="susler" data-mode="hediye" aria-hidden="true"></div>
     <div class="top"><div class="bant"><div class="k" id="prKicker"></div><div class="p" id="prName" data-max="6.4" data-min="3"></div></div><div class="dty" id="prDetail" hidden></div></div>
-    <div class="prNot" id="prNote"></div>
     <div class="stagep"><div class="spin"><div class="obj" id="prObj"></div><div class="shine" id="prShine"></div></div><div class="floor"></div></div>
     <div class="prBtns">
       <button class="prBack" id="prBack" type="button">Başka ödül seç</button>
@@ -395,6 +404,18 @@
     <button class="b" id="purge" type="button" hidden>Kaydı sil</button>
   </div>
 </div>
+<div class="sifirla" id="yedekBox" hidden role="dialog" aria-modal="true" aria-labelledby="yedekTitle">
+  <form class="sifirlaKart yedekKart" id="yedekForm" autocomplete="off">
+    <h3 id="yedekTitle">Yedek talihli</h3>
+    <p id="yedekText"></p>
+    <div class="yedekSec" id="yedekPick" role="radiogroup" aria-label="Gelmeyen kazanan"></div>
+    <div class="msg" id="yedekMsg" role="alert"></div>
+    <div class="btns">
+      <button class="b" id="yedekCancel" type="button">Vazgeç</button>
+      <button class="b yd" id="yedekGo" type="submit">YEDEK TALİHLİ ÇEK</button>
+    </div>
+  </form>
+</div>
 <div class="sifirla" id="purgeBox" hidden role="dialog" aria-modal="true" aria-labelledby="purgeTitle">
   <form class="sifirlaKart" id="purgeForm" autocomplete="off">
     <h3 id="purgeTitle">Kaydı sil</h3>
@@ -408,6 +429,6 @@
   </form>
 </div>
 <div class="toast" id="toast" hidden><span id="toastText"></span><button class="b" id="toastBtn" type="button">Geri al</button></div>
-<script src="raffle.bundle.js?v=29"></script>
+<script src="raffle.bundle.js?v=30"></script>
 </body>
 </html>

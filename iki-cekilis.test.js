@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const excel = require('./excel-list');
 const draw = require('./public-draw');
-const { CEKILISLER, cekilisBul, varsayilanOduller, hediyeNotu } = require('./cekilisler');
+const { CEKILISLER, cekilisBul, varsayilanOduller } = require('./cekilisler');
 const { SCHEMA, APP_USER, DRAW_SCHEMAS } = require('./server/sema');
 const { userRecord } = require('./server/kullanicilar');
 const { createApp } = require('./server/uygulama');
@@ -42,14 +42,14 @@ test('Ankara hediyeleri listedeki sırayla, her biri ayrı çekiliş: 14 çekili
     ['Tam Altın Çekilişi 2', 'Tam Altın'],
     ['Iphone 17 Pro Çekilişi', 'Iphone 17 Pro'],
     ['Iphone 17 Pro Max Çekilişi', 'Iphone 17 Pro Max'],
-    ['Televizyon Çekilişi', 'Televizyon'],
-    ['Boyner Hediye Çeki Çekilişi 1', 'Boyner Hediye Çeki · 25.000 TL'],
-    ['Boyner Hediye Çeki Çekilişi 2', 'Boyner Hediye Çeki · 25.000 TL'],
-    ['Boyner Hediye Çeki Çekilişi 3', 'Boyner Hediye Çeki · 25.000 TL'],
-    ['Masaj Paketi Çekilişi', 'Masaj Paketi (5’li)']
+    ['LG 75 inç Televizyon Çekilişi', 'LG 75 inç Televizyon'],
+    ['Boyner Hediye Çeki Çekilişi 1', '25.000 TL Boyner Hediye Çeki'],
+    ['Boyner Hediye Çeki Çekilişi 2', '25.000 TL Boyner Hediye Çeki'],
+    ['Boyner Hediye Çeki Çekilişi 3', '25.000 TL Boyner Hediye Çeki'],
+    ["5'li Masaj Paketi Çekilişi", "5'li Masaj Paketi · (Limak Ambassadore Hotel)"]
   ]);
   for (const prize of prizes) assert.match(prize.title, /Çekilişi( \d)?$/);
-  assert.equal(cekilisBul('ankara').sonEtiket, 'SON ÖDÜL');
+  assert.equal(cekilisBul('ankara').sonEtiket, '');
   assert.equal(cekilisBul('istanbul').sonEtiket, 'BÜYÜK ÖDÜL');
 });
 
@@ -60,11 +60,11 @@ test('İstanbul hediyeleri programdaki hediyeler, her biri ayrı çekiliş', () 
     ['Limak Arcadia Sport Resort Çekilişi', 'Limak Arcadia Sport Resort · 3 Gece', 1, null],
     ['Limak Atlantis Deluxe Hotel Çekilişi', 'Limak Atlantis Deluxe Hotel & Resort · 3 Gece', 1, null],
     ['Limak Lara Deluxe Hotel Çekilişi', 'Limak Lara Deluxe Hotel & Resort · 3 Gece', 1, null],
-    ['Limak Eurasia Luxury Hotel Spa Çekilişi', "Limak Eurasia Luxury Hotel 5'li Spa Paketi", 1, null],
+    ["5'li Masaj Paketi Çekilişi", "5'li Masaj Paketi · Limak Eurasia Hotel", 1, null],
     ['Yarım Altın Çekilişi 1', 'Yarım Altın', 1, null],
     ['Yarım Altın Çekilişi 2', 'Yarım Altın', 1, null],
-    ['Boyner Hediye Çeki Çekilişi 1', 'Boyner 25.000 TL Hediye Çeki', 1, null],
-    ['Boyner Hediye Çeki Çekilişi 2', 'Boyner 25.000 TL Hediye Çeki', 1, null],
+    ['Boyner Hediye Çeki Çekilişi 1', '25.000 TL Boyner Hediye Çeki', 1, null],
+    ['Boyner Hediye Çeki Çekilişi 2', '25.000 TL Boyner Hediye Çeki', 1, null],
     ['iPhone 17 Pro Çekilişi', 'iPhone 17 Pro', 1, null]
   ]);
   // Her çağrı yeni bir kopya verir; ekrandaki düzenleme tanımı bozmaz.
@@ -72,21 +72,11 @@ test('İstanbul hediyeleri programdaki hediyeler, her biri ayrı çekiliş', () 
   assert.equal(varsayilanOduller('istanbul')[0].title, 'Limak Limra Hotel & Resort Çekilişi');
 });
 
-test('kart notları yalnız ilgili çekilişte ve ilgili hediyede çıkar', () => {
-  // Notlar hediye kartlarındaki yazıyla birebir aynıdır.
-  const otel = 'Yaz sezonu ve bayram tatilleri dışında geçerlidir. Rezervasyon öncesi İnsan Kaynakları ile iletişime geçiniz.';
-  for (const hotel of ['Limra Hotel & Resort', 'Atlantis Deluxe Hotel & Resort', 'Lara Deluxe Hotel & Resort', 'Arcadia Sport Resort']) {
-    assert.equal(hediyeNotu('ankara', 'Limak ' + hotel + ' · 2 Yetişkin 3 Gece'), otel);
-  }
-  assert.equal(hediyeNotu('ankara', 'Limak Eurasia Luxury Hotel · 2 Yetişkin 2 Gece'), 'Otel müsaitlik durumu hakkında teyit alınmalıdır. Rezervasyon öncesi İnsan Kaynakları ile iletişime geçiniz.');
-  assert.equal(hediyeNotu('ankara', 'Iphone 17 Pro'), 'Detaylar için Bilgi Teknolojileri ekibi ile temasa geçiniz.');
-  assert.equal(hediyeNotu('ankara', 'Iphone 17 Pro Max'), 'Detaylar için Bilgi Teknolojileri ekibi ile temasa geçiniz.');
-  assert.equal(hediyeNotu('ankara', 'Televizyon'), '');
-  assert.equal(hediyeNotu('ankara', 'Tam Altın'), '');
-  assert.equal(hediyeNotu('ankara', 'Boyner Hediye Çeki · 25.000 TL'), '');
-  assert.equal(hediyeNotu('ankara', 'Masaj Paketi (5’li)'), '');
-  assert.equal(hediyeNotu('istanbul', 'Limak Limra Hotel & Resort · 3 Gece'), '');
-  assert.equal(hediyeNotu('izmir', 'Limak Limra'), '');
+test('hediye kartlarının bilgilendirme notları ekranda ve veride yok', () => {
+  for (const item of CEKILISLER) assert.equal(Object.hasOwn(item, 'notlar'), false);
+  assert.equal(Object.hasOwn(require('./cekilisler'), 'hediyeNotu'), false);
+  const html = fs.readFileSync('web/index.html', 'utf8');
+  assert.equal(/prNote|prNot|Yaz sezonu|Rezervasyon öncesi|Bilgi Teknolojileri/.test(html + fs.readFileSync('cekilisler.js', 'utf8')), false);
 });
 
 test('ödül listeleri sunucunun kabul ettiği biçimde', () => {
@@ -344,7 +334,7 @@ test('Ankara ve İstanbul çekilişleri birbirinin kaydını görmez, ikisi de d
     assert.equal(ankara.proof.results.length, 14);
     assert.ok(ankara.proof.results.every(prize => prize.winners.length === 1));
     assert.deepEqual(ankara.proof.results.filter(prize => /Iphone/.test(prize.prize)).map(prize => prize.winners[0].prize), ['Iphone 17 Pro', 'Iphone 17 Pro Max']);
-    assert.equal(ankara.proof.results.filter(prize => prize.prize === 'Boyner Hediye Çeki · 25.000 TL').length, 3);
+    assert.equal(ankara.proof.results.filter(prize => prize.prize === '25.000 TL Boyner Hediye Çeki').length, 3);
     const winners = ankara.proof.results.flatMap(prize => prize.winners.map(winner => winner.name));
     assert.equal(new Set(winners).size, 14, 'bir kişi bir ödül alır');
 
@@ -444,7 +434,8 @@ test('giriş ekranı çekilişi sorar, seçilen çekiliş her ekranda yazar', ()
   assert.match(source, /download\('cekilis-sonuc-' \+ cekilis\.id \+ '\.json'/);
   assert.match(source, /download\('kazananlar-' \+ cekilis\.id \+ '\.xlsx'/);
   assert.match(source, /kickerText\(last, prize, cekilis\.sonEtiket\)/);
-  assert.match(source, /cekilisler\.hediyeNotu\(cekilis\.id,/);
+  // Hediye ekranında alt köşe notu hiçbir çekilişte yok.
+  assert.equal(/hediyeNotu|prNote/.test(source), false);
   // Görevlinin seçtiği ödül, sunucu kaydı oluşunca ilk ödüle atlamaz.
   assert.match(source, /const chosen = cur;\s*applyState\(state\);\s*if \(!session\) throw Error\('Çekiliş kaydı oluşmadı\.'\);\s*if \(chosen >= 0 && chosen < session\.results\.length\) cur = chosen;/);
 });

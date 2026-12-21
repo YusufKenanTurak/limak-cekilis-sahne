@@ -363,6 +363,11 @@ function createApp(options) {
         send(res, 200, await change(user, 'cekilis', state => toren.draw(state, user, round => verifiedRound(round, options.drand), identity, { cekilis: drawInfo(user.cekilis) })));
         return;
       }
+      if (method === 'POST' && route === '/api/yedek') {
+        const body = JSON.parse((await readBody(req, 20000)).toString('utf8') || '{}');
+        send(res, 200, await change(user, 'yedek', state => toren.reserve(state, user, body, () => verifiedLatest(options.drand), round => verifiedRound(round, options.drand))));
+        return;
+      }
       if (method === 'POST' && route === '/api/ilerleme') {
         const body = JSON.parse((await readBody(req, 20000)).toString('utf8') || '{}');
         send(res, 200, await change(user, 'ilerleme', state => toren.progress(state, user, body)));
