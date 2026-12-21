@@ -143,6 +143,7 @@ test('iki ekran da hediyeyi en üstte sarı bantta, ayrıntıyı altında göste
   // Pro Max kendi filmini arar, yoksa iPhone 17 Pro filmine, o da yoksa fotoğrafa düşer.
   assert.match(source, /iphone\\s\*17\\s\*pro\\s\*max\/\.test\(name\)\) return \{ kind: 'film', src: 'odul-gorselleri\/01-iphone-17-pro-max\.mp4', alt: 'odul-gorselleri\/01-iphone-17-pro\.mp4\?v=5'/);
   assert.match(source, /start\(media\.src, media\.alt \? fallbackFilm : fail\);/);
+  assert.ok(fs.statSync('web/odul-gorselleri/01-iphone-17-pro-max.mp4').size > 100000, 'iPhone 17 Pro Max filmi var');
   assert.match(source, /t\.textContent = numbered\[index\];/);
   assert.match(source, /\[\/televizyon\|\\btv\\b\|qned\/, '13-televizyon\.png\?v=4k'\]/);
 });
