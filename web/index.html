@@ -239,9 +239,10 @@
   .sifirlaKart .btns { justify-content:flex-end; }
   .b.sil { color:#fff; background:linear-gradient(180deg,#ff9b8a,#e8463a); border:none; font-weight:800; }
   /* Yedek talihli */
-  .goRow { position:relative; display:flex; justify-content:center; align-items:center; }
-  /* Yedek düğmesi ana düğmenin soluna asılır; ana düğmeyi ortadan kaydırmaz. */
-  .goRow .go.yd { position:absolute; right:calc(100% + 1.2vw); white-space:nowrap; }
+  /* Yedek talihli görünürken iki düğme yan yana, grup olarak ortada: yedek solda, ana düğme sağda.
+     Gizliyken yer kaplamaz; ana düğme tam ortada kalır. */
+  .goRow { display:flex; gap:1.2vw; justify-content:center; align-items:center; }
+  .goRow .go { white-space:nowrap; }
   .go.yd[hidden] { display:none !important; }
   .go.yd { background:linear-gradient(180deg,#ffffff,#d9dfeb); color:#0b1d42; }
   .cel .btnRow { position:absolute; left:50%; bottom:4vh; transform:translateX(-50%); z-index:3; display:flex; gap:1.4vw; }

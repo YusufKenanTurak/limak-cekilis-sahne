@@ -368,7 +368,10 @@ test('yedek veritabanında yalnız kendi çekilişinin şemasına yazılır: ola
 test('sahnede ana düğme ortada; yedek düğmesi yer kaplamaz', () => {
   const html = fs.readFileSync('web/index.html', 'utf8');
   assert.match(html, /footer \{ display:grid; grid-template-columns:minmax\(0,1fr\) auto minmax\(0,1fr\);/);
-  assert.match(html, /\.goRow \.go\.yd \{ position:absolute; right:calc\(100% \+ 1\.2vw\);/);
+  // Yedek görünürken iki düğme akışta yan yana (konumlandırma yok); gizliyken yer kaplamaz.
+  assert.match(html, /\.goRow \{ display:flex; gap:1\.2vw; justify-content:center; align-items:center; \}/);
+  assert.equal(/\.goRow \.go\.yd \{ position:absolute/.test(html), false);
+  assert.match(html, /<div class="goRow"><button class="go yd" id="yedek" type="button" hidden>YEDEK TALİHLİ<\/button><button class="go" id="go"/);
   assert.match(html, /\.go\.yd\[hidden\] \{ display:none !important; \}/);
   // Ana düğmenin gizliyken yer tutma davranışı korunur (çark dönerken düzen zıplamaz).
   assert.match(html, /\.go\[hidden\] \{ visibility:hidden; display:inline-block !important; \}/);
