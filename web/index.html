@@ -196,15 +196,42 @@
   .lo { position:fixed; inset:0; z-index:95; background:#030e24; cursor:pointer; }
   .lo video { width:100%; height:100%; object-fit:cover; display:block; }
   .lo.out { opacity:0; pointer-events:none; transition:opacity .7s ease; }
+  /* Sarı bant: hediye adı kartvizitteki şerit gibi en üstte, kenardan kenara. */
+  .gizli { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .bant { position:relative; z-index:4; text-align:center; color:#0b1d42; background:linear-gradient(180deg, #ffe9a6 0%, #f7cf5f 42%, #ecb73c 100%); box-shadow:inset 0 .45vh 0 rgba(255,248,220,.55), inset 0 -.45vh 0 rgba(140,92,8,.28), 0 1.4vh 3.4vh rgba(0,0,0,.38); }
+  .bant .p { display:block; width:100%; overflow:hidden; white-space:nowrap; font-weight:800; line-height:1.15; letter-spacing:.01em; color:#0b1d42; text-shadow:0 1px 0 rgba(255,248,220,.6); }
+  .bant .p.iki { white-space:normal; text-wrap:balance; }
+  .sahneBant { margin:1.2vh -4vw 0; padding:1.3vh 6vw 1.5vh; }
+  .sahneBant .p { font-size:5.2vh; }
+  .pr .top.bant { top:9vh; padding:1.5vh 6vw 1.9vh; }
+  .pr .top.bant .k, .pr.appleMode .top.bant .k { font-size:2vh; letter-spacing:.42em; color:rgba(11,29,66,.78); font-weight:800; font-family:"Segoe UI",system-ui,sans-serif; }
+  .pr .top.bant .p, .pr.appleMode .top.bant .p { font-size:6.4vh; margin-top:.5vh; letter-spacing:.01em; font-weight:800; color:#0b1d42; text-shadow:0 1px 0 rgba(255,248,220,.6); font-family:"Segoe UI",system-ui,sans-serif; }
+  .pr.photoMode .stagep { margin-top:9vh; height:50vmin; width:77vmin; }
+  .pr .stagep { margin-top:10vh; }
+  .pr.filmMode .stagep { margin-top:16vh; height:min(56vh, calc(84vw * 9 / 16)); }
+  .pr.appleMode .stagep { margin-top:20vh; height:min(58vh, calc(88vw / (var(--a)))); }
+  /* Tavandan sarkan yılbaşı süsleri. */
+  .susler { position:absolute; left:0; right:0; top:0; height:0; z-index:3; pointer-events:none; }
+  .wrap > .susler { z-index:1; }
+  .sus { position:absolute; top:0; width:var(--size); height:calc(var(--len) + var(--size)); margin-left:calc(var(--size) / -2); transform-origin:50% 0; animation:susSalla 4.6s ease-in-out infinite alternate; filter:drop-shadow(0 .9vmin 1.4vmin rgba(0,0,0,.35));
+    background:linear-gradient(180deg, #f6e7b4, #b8933e) no-repeat; background-size:calc(var(--size) * .3) calc(var(--size) * .17); background-position:50% calc(var(--len) - var(--size) * .1); }
+  .sus::before { content:""; position:absolute; left:50%; top:0; width:2px; margin-left:-1px; height:calc(var(--len) - var(--size) * .08); background:linear-gradient(180deg, rgba(255,236,170,.15), rgba(255,236,170,.8)); }
+  .sus::after { content:""; position:absolute; left:0; top:var(--len); width:var(--size); height:var(--size); border-radius:50%; background:radial-gradient(circle at 34% 30%, #fffbe8 0 5%, #ffe39a 16%, #f2c14e 46%, #a8740a 100%); }
+  .sus.silver::after { background:radial-gradient(circle at 34% 30%, #fff 0 6%, #eef2fa 18%, #b9c4d8 52%, #5c6a88 100%); }
+  .sus.blue::after { background:radial-gradient(circle at 34% 30%, #e8f0ff 0 5%, #7ea6ff 18%, #2d5fd6 52%, #0b2160 100%); }
+  .sus.yildiz::after { border-radius:0; clip-path:polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); background:linear-gradient(160deg, #fff6d0, #f2c14e 55%, #b8860b); }
+  @keyframes susSalla { from { transform:rotate(calc(var(--swing) * -1)); } to { transform:rotate(var(--swing)); } }
+  @media (prefers-reduced-motion:reduce) { .sus { animation:none; } }
 </style>
 </head>
 <body>
 <div class="wrap" id="wrap" hidden>
+  <div class="susler" data-mode="sahne" aria-hidden="true"></div>
   <div class="stage">
     <header>
       <div class="brand">LİMAK ONE</div>
-      <h1 id="title"></h1>
-      <div class="prize" id="prize"></div>
+      <h1 class="gizli" id="title"></h1>
+      <div class="bant sahneBant"><div class="p" id="prize" data-max="5.2" data-min="2.6"></div></div>
       <div class="sub" id="sub"></div>
     </header>
     <div class="center">
@@ -239,7 +266,8 @@
     <div class="msg" id="auditMsg"></div>
   </div>
   <div class="pr intro" id="pr" hidden>
-    <div class="top"><div class="k" id="prKicker"></div><div class="p" id="prName"></div></div>
+    <div class="susler" data-mode="hediye" aria-hidden="true"></div>
+    <div class="top bant"><div class="k" id="prKicker"></div><div class="p" id="prName" data-max="6.4" data-min="3"></div></div>
     <div class="stagep"><div class="spin"><div class="obj" id="prObj"></div><div class="shine" id="prShine"></div></div><div class="floor"></div></div>
     <div class="prBtns">
       <button class="prBack" id="prBack" type="button">Başka ödül seç</button>
@@ -332,6 +360,6 @@
   </div>
 </div>
 <div class="toast" id="toast" hidden><span id="toastText"></span><button class="b" id="toastBtn" type="button">Geri al</button></div>
-<script src="raffle.bundle.js?v=26"></script>
+<script src="raffle.bundle.js?v=27"></script>
 </body>
 </html>

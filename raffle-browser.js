@@ -17,6 +17,39 @@ function stageName(prize) {
   if (many && String(prize.title || '').trim()) return String(prize.title).trim();
   return String(prize && (prize.prize || prize.title) || '');
 }
+// Bantta otel hediyesi kuponda yazdığı gibi okunur: "2 Yetişkin · Limak Limra Hotel & Resort · 3 Gece".
+function giftLine(text) {
+  const line = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!/(hotel|resort|otel)/i.test(line) || !/\bgece\b/i.test(line) || /yeti[şs]kin/i.test(line)) return line;
+  return '2 Yetişkin · ' + line;
+}
+// Yazı tek satıra sığana kadar küçülür; en küçük boyutta da taşarsa iki satıra iner.
+function bandFontSize(measured, available, max, min) {
+  if (!(max > 0)) return { size: 0, wrap: false };
+  const low = Math.min(min > 0 ? min : max, max);
+  if (!(measured > 0) || !(available > 0) || measured <= available) return { size: max, wrap: false };
+  const fitted = Math.floor(max * available / measured * 100) / 100;
+  return fitted >= low ? { size: fitted, wrap: false } : { size: low, wrap: true };
+}
+// Tavandan sarkan yılbaşı süsleri. İpler bandın arkasından geçer, toplar bandın altında kalır.
+// "sahne" düzeninde süsler yalnız yanlarda durur, makaranın önüne düşmez.
+const ORNAMENT_COLORS = ['gold', 'silver', 'blue', 'gold', 'blue', 'silver'];
+const STAGE_CLEAR = [11, 89];
+const BAND_BOTTOM = { hediye: 22, sahne: 16 };
+function ornamentLayout(mode) {
+  const stage = mode === 'sahne';
+  const spots = stage
+    ? [[1.5, 24, 4.6], [4.5, 19, 3.4], [7.5, 31, 5.2], [92.5, 29, 5.2], [95.5, 20, 3.6], [98.5, 25, 4.4]]
+    : [[2, 33, 5.6], [5.5, 27, 4], [9, 44, 6.4], [13, 29, 4.4], [17.5, 38, 5], [22, 27, 3.4],
+      [78, 27, 3.4], [82.5, 38, 5], [87, 29, 4.4], [91, 45, 6.4], [94.5, 27, 4], [98, 33, 5.6]];
+  return spots.map(([left, len, size], index) => ({
+    left, len, size,
+    color: ORNAMENT_COLORS[index % ORNAMENT_COLORS.length],
+    star: !stage && index % 4 === 2,
+    delay: -((index * 0.73) % 4).toFixed(2),
+    swing: 1.6 + (index % 3) * 0.7
+  }));
+}
 function isGold(prize) {
   return /alt[ıi]n/i.test(String(prize && (prize.prize || prize.title) || ''));
 }
@@ -201,6 +234,36 @@ function boot() {
 
   function labelOf(person) {
     return person.name;
+  }
+  function hangOrnaments() {
+    document.querySelectorAll('.susler[data-mode]').forEach(box => {
+      if (box.childElementCount) return;
+      ornamentLayout(box.dataset.mode).forEach(item => {
+        const piece = document.createElement('i');
+        piece.className = 'sus ' + item.color + (item.star ? ' yildiz' : '');
+        piece.style.left = item.left + '%';
+        piece.style.setProperty('--len', item.len + 'vh');
+        piece.style.setProperty('--size', item.size + 'vmin');
+        piece.style.setProperty('--swing', item.swing + 'deg');
+        piece.style.animationDelay = item.delay + 's';
+        box.appendChild(piece);
+      });
+    });
+  }
+  function fitBand(text) {
+    if (!text || !text.isConnected || !text.offsetParent) return;
+    const vh = innerHeight / 100;
+    const max = (Number(text.dataset.max) || 6) * vh;
+    const min = (Number(text.dataset.min) || 3) * vh;
+    text.classList.remove('iki');
+    text.style.fontSize = max + 'px';
+    const fit = bandFontSize(text.scrollWidth, text.clientWidth, max, min);
+    text.style.fontSize = fit.size + 'px';
+    text.classList.toggle('iki', fit.wrap);
+  }
+  function fitBands() {
+    fitBand($('prName'));
+    fitBand($('prize'));
   }
   function pool() { return roster.eligible(people, excluded); }
   function winnerTotal() {
@@ -823,7 +886,7 @@ function boot() {
     panel.style.removeProperty('--bg');
     const last = index === list.length - 1;
     $('prKicker').textContent = media.kind === 'apple' ? (last ? 'Büyük ödül' : 'Sıradaki ödül') : (last ? 'BÜYÜK ÖDÜL' : 'SIRADAKİ ÖDÜL');
-    $('prName').textContent = stageName(prize);
+    $('prName').textContent = giftLine(stageName(prize));
     const obj = $('prObj');
     obj.replaceChildren();
     const shine = $('prShine');
@@ -838,7 +901,8 @@ function boot() {
         panel.style.removeProperty('--ar');
         panel.style.removeProperty('--bg');
         $('prKicker').textContent = last ? 'BÜYÜK ÖDÜL' : 'SIRADAKİ ÖDÜL';
-        $('prName').textContent = stageName(prize);
+        $('prName').textContent = giftLine(stageName(prize));
+        fitBand($('prName'));
         obj.replaceChildren();
         const fallback = stillMedia(String(prize.prize || '').toLocaleLowerCase('tr-TR'));
         if (fallback.kind === 'photo') panel.classList.add('photoMode');
@@ -863,6 +927,7 @@ function boot() {
     } else placeStill(obj, media, prize);
     goldRain(isGold(prize));
     panel.hidden = false;
+    fitBand($('prName'));
     introFor = index;
     return true;
   }
@@ -1116,7 +1181,8 @@ function boot() {
   function showPrize() {
     const prize = session ? session.results[cur] : prizes[cur];
     $('title').textContent = prize.title;
-    $('prize').textContent = prize.slots ? prize.slots.join(' · ') : prize.prize;
+    $('prize').textContent = prize.slots ? prize.slots.map(giftLine).join(' · ') : giftLine(prize.prize);
+    fitBand($('prize'));
     $('winners').replaceChildren();
     if (session) shown(cur).forEach((winner, index) => addCard(winner, index + 1, prize.winners.length > 1));
     proof();
@@ -1485,7 +1551,7 @@ function boot() {
     else if (event.key === 'Escape' && !document.fullscreenElement) $('setup').click();
     else if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && $('sum').hidden && !revealing && !landing && !spinning && !waiting) { event.preventDefault(); goTo(cur + (event.key === 'ArrowRight' ? 1 : -1)); }
   });
-  addEventListener('resize', () => { reelH = 0; });
+  addEventListener('resize', () => { reelH = 0; fitBands(); });
   addEventListener('pointerdown', armAudio);
   let last = performance.now();
   (function frame(now) {
@@ -1552,6 +1618,7 @@ function boot() {
       if (session && (before !== (state.opened || []).join(',') || beforeCur !== state.cur)) showPrize();
     }).catch(() => {});
   }, 2000);
+  hangOrnaments();
   prepareClaps();
   prepareBeds();
   forgetBrowser();
@@ -1564,4 +1631,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, giftLine, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };
