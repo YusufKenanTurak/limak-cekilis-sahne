@@ -156,8 +156,12 @@ test('iki ekran da hediyeyi en üstte sarı bantta, ayrıntıyı altında göste
   assert.match(html, /url\(marka\/dalga\.jpg\) center\/cover/);
   assert.match(html, /\.wrap::before \{ content:""; position:absolute; inset:-3%; background:url\(marka\/cizgiler\.jpg\)/);
   assert.match(html, /prefers-reduced-motion:reduce\) \{ \.sus \{ animation:none; \}/);
-  assert.match(html, /raffle\.bundle\.js\?v=30/);
+  assert.match(html, /raffle\.bundle\.js\?v=31/);
   const source = fs.readFileSync('raffle-browser.js', 'utf8');
+  assert.match(source, /07-masaj-istanbul\.jpg/);
+  assert.match(source, /07-masaj-ankara\.jpg/);
+  assert.ok(fs.existsSync('web/odul-gorselleri/07-masaj-istanbul.jpg'));
+  assert.ok(fs.existsSync('web/odul-gorselleri/07-masaj-ankara.jpg'));
   assert.match(source, /\$\('prKicker'\)\.hidden = !kicker;/);
   assert.equal(source.includes('SIRADAKİ ÖDÜL'), false);
   assert.match(source, /\$\('prName'\)\.textContent = giftCard\(prize\)\.name;/);
