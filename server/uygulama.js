@@ -66,6 +66,23 @@ function fail(status, message) {
   return error;
 }
 
+// Safari ses ve video için Range ister; bytes=0-1, bytes=0- ve bytes=-500 aynı dosyada gelebilir.
+function parseByteRange(header, size) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(header || '').trim());
+  if (!match || (match[1] === '' && match[2] === '')) return null;
+  if (!Number.isInteger(size) || size < 0) return 'unsatisfiable';
+  if (match[1] === '') {
+    const suffix = Number(match[2]);
+    if (!Number.isInteger(suffix) || suffix <= 0) return 'unsatisfiable';
+    if (size === 0) return 'unsatisfiable';
+    return { start: Math.max(size - suffix, 0), end: size - 1 };
+  }
+  const start = Number(match[1]);
+  const end = match[2] === '' ? size - 1 : Math.min(Number(match[2]), size - 1);
+  if (!Number.isInteger(start) || start < 0 || start >= size || end < start) return 'unsatisfiable';
+  return { start, end };
+}
+
 function readBody(req, limit) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -451,20 +468,27 @@ function createApp(options) {
       return;
     }
     const stat = fs.statSync(full);
-    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+    const range = parseByteRange(req.headers.range, stat.size);
+    if (range === 'unsatisfiable') {
+      res.writeHead(416, {
+        'Content-Range': 'bytes */' + stat.size,
+        'Accept-Ranges': 'bytes',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      res.end();
+      return;
+    }
     if (range) {
-      const start = Number(range[1]);
-      const end = range[2] ? Math.min(Number(range[2]), stat.size - 1) : Math.min(start + 1024 * 1024 - 1, stat.size - 1);
-      if (start >= stat.size || end < start) throw fail(416, 'İstenen parça yok.');
       res.writeHead(206, {
         'Content-Type': type,
-        'Content-Range': 'bytes ' + start + '-' + end + '/' + stat.size,
+        'Content-Range': 'bytes ' + range.start + '-' + range.end + '/' + stat.size,
         'Accept-Ranges': 'bytes',
-        'Content-Length': end - start + 1,
+        'Content-Length': range.end - range.start + 1,
         'Cache-Control': type.includes('javascript') ? 'no-store' : 'public, max-age=3600',
         'X-Content-Type-Options': 'nosniff'
       });
-      fs.createReadStream(full, { start, end }).pipe(res);
+      if (method === 'HEAD') { res.end(); return; }
+      fs.createReadStream(full, { start: range.start, end: range.end }).pipe(res);
       return;
     }
     res.writeHead(200, {
@@ -490,4 +514,4 @@ function createApp(options) {
   return { server, identity, store, stores, users };
 }
 
-module.exports = { createApp, formParts };
+module.exports = { createApp, formParts, parseByteRange };

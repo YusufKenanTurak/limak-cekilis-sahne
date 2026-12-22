@@ -107,4 +107,18 @@ test('perde sesi görüntüyle gider, çekiliş müziği durdurunca iner', () =>
   assert.match(source, /gain\.gain\.value = 0\.22/);
   assert.equal(fs.existsSync('web/ses/acilis.mp3'), true);
   assert.equal(fs.existsSync('web/ses/upbeat.mp3'), true);
+  assert.match(source, /function unlockMedia\(\)/);
+  assert.match(source, /function playClip\(clip\)/);
+  assert.match(source, /addEventListener\('pointerdown', unlockMedia\)/);
+  assert.match(source, /clip\.dataset\.unlocking = '1'/);
+  assert.match(source, /stopDrawMusic\(\);\s*const prize = session\.results\[index\];/);
+  assert.match(source, /webkitRequestFullscreen/);
+  assert.match(source, /names = reelLabels\(\)/);
+  assert.match(source, /function canOperate\(\)/);
+  assert.match(source, /if \(!canOperate\(\) \|\| spinning \|\| waiting \|\| revealing \|\| landing\) return;/);
+  assert.match(source, /else if \(session\) \{\s*\/\/ Başka çekilişe geçince/);
+  assert.match(source, /\$\('exportPeople'\)\.disabled = !people\.length/);
+  assert.match(source, /awardName\.textContent = awardCard\.detail \? awardCard\.name \+ ' · ' \+ awardCard\.detail : awardCard\.name/);
+  assert.match(fs.readFileSync('web/index.html', 'utf8'), /\.prize-block \.x:disabled/);
+  assert.equal(source.includes('new Audio(\'ses/\' + name + \'.mp3\')') && source.includes('function clipFor(name)'), true);
 });

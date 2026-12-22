@@ -1,0 +1,13 @@
+# İmzalı kaynakların SHA-256 değeri Windows checkout'undaki CRLF baytlarıyla alındı.
+# Mac ve Linux'ta da aynı baytlar dursun ki sunucu imzayı doğrulayıp açılsın.
+bin/dogrula.js text eol=crlf
+draw-session.js text eol=crlf
+excel-list.js text eol=crlf
+ledger.js text eol=crlf
+public-draw.js text eol=crlf
+roster.js text eol=crlf
+server/denetim.js text eol=crlf
+server/drand.js text eol=crlf
+server/kanit.js text eol=crlf
+server/yayin.js text eol=crlf
+text.js text eol=crlf

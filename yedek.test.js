@@ -245,6 +245,28 @@ test('kazananlar Excel satırları: kazanan, gelmedi, yedek talihli', () => {
   assert.deepEqual(browser.reservePoolFor(null), []);
 });
 
+test('makara yalnız henüz açıklanmamış isimleri döndürür', () => {
+  const session = {
+    results: [
+      { title: 'Otel Çekilişi', winners: [{ name: 'Ali Kaya', label: 'Ali Kaya', prize: 'Otel' }] },
+      { title: 'Altın Çekilişi', winners: [{ name: 'Ece Ak', label: 'Ece Ak', prize: 'Altın' }] }
+    ],
+    pool: [
+      { name: 'Ali Kaya', label: 'Ali Kaya' },
+      { name: 'Ece Ak', label: 'Ece Ak' },
+      { name: 'Can Er', label: 'Can Er' },
+      { name: 'Nur Tan', label: 'Nur Tan' }
+    ],
+    yedekler: [
+      { prize: 0, yerine: 'Ali Kaya', odul: 'Otel', round: 11, yedek: { name: 'Can Er', label: 'Can Er' } }
+    ]
+  };
+  assert.deepEqual(browser.reelNamesFor(session, [0, 0]), ['Ali Kaya', 'Ece Ak', 'Nur Tan']);
+  assert.deepEqual(browser.reelNamesFor(session, [1, 0]), ['Ece Ak', 'Nur Tan']);
+  assert.deepEqual(browser.reelNamesFor(session, [1, 1]), ['Nur Tan']);
+  assert.deepEqual(browser.reelNamesFor(null, []), []);
+});
+
 test('aynı gelmeyen için aynı anda iki yedek isteği: yalnız biri çekilir', async () => {
   const { server, stores, as, drawn } = await start();
   try {

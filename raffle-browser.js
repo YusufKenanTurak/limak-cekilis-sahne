@@ -113,6 +113,28 @@ function reservePoolFor(session, upTo) {
   (session.yedekler || []).slice(0, upTo === undefined ? undefined : upTo).forEach(entry => { taken.add(entry.yedek.name); taken.add(entry.yedek.label); });
   return session.pool.filter(person => !taken.has(person.name));
 }
+// Makarada yalnız henüz açıklanmamış kişiler döner. Açılmış kazanan ve yedek yeniden görünmez.
+function revealedNames(session, opened) {
+  const taken = new Set();
+  if (!session || !Array.isArray(session.results)) return taken;
+  session.results.forEach((prize, index) => {
+    (prize.winners || []).slice(0, (opened && opened[index]) || 0).forEach(winner => {
+      taken.add(winner.name);
+      taken.add(winner.label);
+    });
+  });
+  (session.yedekler || []).forEach(entry => {
+    if (!entry || !entry.yedek) return;
+    taken.add(entry.yedek.name);
+    taken.add(entry.yedek.label);
+  });
+  return taken;
+}
+function reelNamesFor(session, opened) {
+  if (!session || !Array.isArray(session.pool)) return [];
+  const taken = revealedNames(session, opened);
+  return session.pool.filter(person => !taken.has(person.name)).map(person => person.name);
+}
 // Kazananlar Excel'i: asıl kazananlar ve yedekler, Durum sütunuyla.
 function winnerRows(session) {
   const rows = [['Çekiliş', 'Ödül', 'İsim', 'Durum']];
@@ -377,6 +399,21 @@ function boot() {
     return prizes.reduce((sum, prize) => sum + (prize.slots ? prize.slots.length : Number(prize.count) || 0), 0);
   }
   function locked() { return !!session; }
+  function reelLabels() {
+    if (!session) return pool().map(labelOf);
+    const taken = revealedNames(session, opened);
+    return session.pool.filter(person => !taken.has(person.name) && !taken.has(labelOf(person))).map(labelOf);
+  }
+  function listedCount() {
+    if (people.length) return people.length;
+    return durum && Number.isFinite(durum.count) ? durum.count : 0;
+  }
+  function prepEditable() {
+    return !!(durum && durum.canEditPrizes);
+  }
+  function canOperate() {
+    return role === 'yonetici' || role === 'operator';
+  }
   function publicBase() {
     const raw = (document.querySelector('meta[name="public-base"]') || {}).content || '/';
     return raw === '/' ? '' : raw.replace(/\/$/, '');
@@ -448,7 +485,15 @@ function boot() {
       session = state.session;
       opened = Array.isArray(state.opened) ? state.opened : session.results.map(() => 0);
       cur = state.cur || 0;
-      names = session.pool.map(labelOf);
+      names = reelLabels();
+      if (!names.length) names = [' '];
+    } else if (session) {
+      // Başka çekilişe geçince veya kayıt yokken önceki sahne sonucu ekranda kalmasın.
+      session = null;
+      opened = [];
+      cur = 0;
+      names = pool().map(labelOf);
+      if (!names.length) names = [' '];
     }
     paintHash();
     if ($('roleNote')) $('roleNote').textContent = state.display || '';
@@ -479,8 +524,12 @@ function boot() {
     report = result;
   }
   function setBusy(busy) {
-    ['addxl', 'file', 'samplePeople', 'exportPeople', 'clearpeople', 'addone', 'newname', 'surname', 'excludedFile', 'sampleExcluded', 'clearExcluded', 'addPrize', 'resetPrizes'].forEach(id => { $(id).disabled = busy; });
-    $('clearResults').hidden = !busy;
+    ['addxl', 'file', 'clearpeople', 'addone', 'newname', 'surname', 'excludedFile', 'clearExcluded', 'addPrize', 'resetPrizes'].forEach(id => { $(id).disabled = busy; });
+    if ($('samplePeople')) $('samplePeople').disabled = false;
+    if ($('sampleExcluded')) $('sampleExcluded').disabled = false;
+    if ($('exportPeople')) $('exportPeople').disabled = !people.length;
+    $('clearResults').hidden = !locked() || !canOperate();
+    if ($('drop')) $('drop').classList.toggle('kapali', busy || !!(durum && !durum.canUpload));
   }
   function renderReport() {
     $('report').replaceChildren();
@@ -509,7 +558,13 @@ function boot() {
     list.replaceChildren();
     const query = $('search').value;
     const hits = people.filter(person => roster.matches(person, query));
-    if (!people.length) { const empty = document.createElement('div'); empty.className = 'empty'; empty.textContent = 'Liste boş. Drive’daki kilitli Excel dosyasını yükleyin.'; list.appendChild(empty); return; }
+    if (!people.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = listedCount() ? listedCount().toLocaleString('tr-TR') + ' katılımcı yüklü. İsimler bu hesapta gösterilmez.' : 'Liste boş. Drive’daki kilitli Excel dosyasını yükleyin.';
+      list.appendChild(empty);
+      return;
+    }
     if (!hits.length) { const empty = document.createElement('div'); empty.className = 'empty'; empty.textContent = 'Eşleşen kişi yok.'; list.appendChild(empty); return; }
     const blocked = new Set(excluded.map(roster.personKey));
     hits.slice(0, 200).forEach(person => {
@@ -541,7 +596,8 @@ function boot() {
       title.className = 'in';
       title.value = prize.title;
       title.disabled = prizeLocked;
-      title.oninput = () => { prize.title = title.value; remember(); };
+      title.title = prize.title;
+      title.oninput = () => { prize.title = title.value; title.title = title.value; remember(); };
       const count = document.createElement('input');
       count.className = 'in prize-count';
       count.type = 'number';
@@ -568,8 +624,10 @@ function boot() {
         const input = document.createElement('input');
         input.className = 'in';
         input.value = value;
+        input.title = value;
         input.disabled = prizeLocked;
         input.oninput = () => {
+          input.title = input.value;
           if (prize.slots) { prize.slots[productIndex] = input.value; prize.prize = prize.slots[0]; }
           else prize.prize = input.value;
           remember();
@@ -606,19 +664,21 @@ function boot() {
     });
   }
   function renderExcluded() {
-    $('excludedCount').textContent = excluded.length.toLocaleString('tr-TR');
-    $('excludedNote').textContent = excluded.length ? 'kişi havuzun dışında' : 'hariç liste yok';
+    const hiddenCount = !excluded.length && durum && Number.isFinite(durum.excludedCount) ? durum.excludedCount : excluded.length;
+    $('excludedCount').textContent = hiddenCount.toLocaleString('tr-TR');
+    $('excludedNote').textContent = hiddenCount ? (excluded.length ? 'kişi havuzun dışında' : 'kişi havuzun dışında. İsimler bu hesapta gösterilmez.') : 'hariç liste yok';
     $('clearExcluded').hidden = !excluded.length;
     $('excludedPreview').textContent = excluded.slice(0, 8).map(labelOf).join(', ');
   }
   function renderPrep() {
     const active = pool();
-    $('pcount').textContent = people.length.toLocaleString('tr-TR');
-    $('pcountNote').textContent = excluded.length ? active.length + ' kişi çekilişte' : '';
+    const listed = listedCount();
+    $('pcount').textContent = listed.toLocaleString('tr-TR');
+    $('pcountNote').textContent = people.length && excluded.length ? active.length + ' kişi çekilişte' : '';
     $('wtotal').textContent = prizes.length + ' çekiliş · ' + winnerTotal() + ' ödül';
     const problem = session ? '' : !prizes.length ? 'En az bir çekiliş ekleyin.'
       : prizes.some(prize => prize.slots ? prize.slots.some(slot => !String(slot).trim()) || !prize.title.trim() : !String(prize.prize).trim() || !prize.title.trim()) ? 'Ödül adlarını doldurun.'
-      : !people.length && !(durum && durum.count) ? 'Önce katılımcı listesini yükleyin.'
+      : !listed ? 'Önce katılımcı listesini yükleyin.'
       : people.length && active.length < winnerTotal() ? 'Kazanan sayısından az uygun kişi var.'
       : '';
     const statusText = !durum || durum.status === 'bos' ? 'Drive’daki kilitli Excel dosyasını yükleyin. Hash, dosya seçilir seçilmez görünür.'
@@ -627,7 +687,7 @@ function boot() {
       : durum.status === 'kilitli' ? 'Kilit tamam. Sahne, duyurulan turun bir sonraki turunu bekler.'
       : durum.status === 'cekilis' ? 'Çekiliş kaydı duruyor. Aynı dosya ikinci tur almaz.'
       : '';
-    $('startNote').textContent = problem || (people.length ? active.length + ' kişi · ' + winnerTotal() + ' ödül hazır. Bir kişi bir ödül alır.' : statusText);
+    $('startNote').textContent = problem || (people.length ? active.length + ' kişi · ' + winnerTotal() + ' ödül hazır. Bir kişi bir ödül alır.' : listed ? listed.toLocaleString('tr-TR') + ' kişi yüklü. İsimler bu hesapta gösterilmez.' : statusText);
     $('ledgerNote').textContent = statusText;
     const token = ++noteToken;
     if (people.length && prizes.length) draw.commitList(active.map(person => ({ name: person.name })), prizes).then(committed => {
@@ -638,7 +698,7 @@ function boot() {
     }).catch(() => {});
     $('tostage').disabled = session ? false : !!problem || !(durum && durum.canDraw);
     paintHash();
-    setBusy(locked());
+    setBusy(!prepEditable());
     if (durum && !durum.canUpload) { $('addxl').disabled = true; $('file').disabled = true; }
     renderPeople();
     renderPrizes();
@@ -842,11 +902,37 @@ function boot() {
     if (!navigator.wakeLock || document.visibilityState !== 'visible' || (wakeLock && !wakeLock.released)) return;
     navigator.wakeLock.request('screen').then(lock => { wakeLock = lock; }).catch(() => {});
   }
+  const SOUND_LEVEL = { tezahurat: .55, havaifisek: .7 };
+  const effectAudio = {};
+  let mediaReady = false;
+  function clipFor(name) {
+    if (effectAudio[name]) return effectAudio[name];
+    const clip = new Audio('ses/' + name + '.mp3');
+    clip.preload = 'auto';
+    clip.volume = SOUND_LEVEL[name] || .9;
+    clip.load();
+    effectAudio[name] = clip;
+    return clip;
+  }
+  function playClip(clip) {
+    if (!clip) return;
+    if (clip.dataset.unlocking === '1') {
+      delete clip.dataset.unlocking;
+      clip.muted = false;
+    }
+    const pending = clip.play();
+    if (pending && pending.catch) pending.catch(() => {
+      unlockMedia();
+      clip.muted = false;
+      clip.play().catch(() => {});
+    });
+  }
   function sound(name) {
     try {
-      const clip = new Audio('ses/' + name + '.mp3');
-      clip.volume = name === 'tezahurat' ? .55 : name === 'havaifisek' ? .7 : .9;
-      clip.play().catch(() => {});
+      const clip = clipFor(name);
+      try { clip.currentTime = 0; } catch { /* Süre henüz yok. */ }
+      clip.volume = SOUND_LEVEL[name] || .9;
+      playClip(clip);
       sounds[name] = clip;
     } catch { /* Ses çalmazsa kutlama yazısı durur. */ }
   }
@@ -868,8 +954,7 @@ function boot() {
     clips.forEach((item, index) => { if (index !== chosen) item.pause(); });
     try { clip.currentTime = 0; } catch { /* Süre henüz yok. */ }
     duckDrawMusic(clip);
-    const pending = clip.play();
-    if (pending && pending.catch) pending.catch(() => {});
+    playClip(clip);
   }
   function openingClip() {
     if (openingAudio) return openingAudio;
@@ -922,7 +1007,7 @@ function boot() {
     try { clip.currentTime = 0; } catch { /* Parça başı bekleniyor. */ }
     const target = musicLevel('spin');
     const from = Number(clip.volume);
-    clip.play().catch(() => {});
+    playClip(clip);
     if (Number.isFinite(from) && from + 0.02 < target) glideVolume(clip, target, RISE_MS);
     else { levelToken += 1; clip.volume = target; }
   }
@@ -1099,6 +1184,7 @@ function boot() {
       celebrateClip.className = 'kt';
       celebrateClip.muted = true;
       celebrateClip.playsInline = true;
+      celebrateClip.setAttribute('playsinline', '');
       celebrateClip.preload = 'auto';
       celebrateClip.src = 'efekt/kutlama.mp4';
       celebrateClip.addEventListener('ended', () => {
@@ -1118,6 +1204,7 @@ function boot() {
   function showCelebration(index, entry) {
     if (!prizeDone(index)) return;
     closeIntro();
+    stopDrawMusic();
     const prize = session.results[index];
     const box = $('cel');
     box.replaceChildren();
@@ -1146,7 +1233,9 @@ function boot() {
     const ruleBottom = document.createElement('div'); ruleBottom.className = 'rule b';
     const award = document.createElement('div'); award.className = 'pz';
     const small = document.createElement('small'); small.textContent = people.length > 1 ? 'KAZANDILAR' : 'KAZANDI';
-    const awardName = document.createElement('span'); awardName.textContent = stageName(prize);
+    const awardName = document.createElement('span');
+    const awardCard = giftCard(prize);
+    awardName.textContent = awardCard.detail ? awardCard.name + ' · ' + awardCard.detail : awardCard.name;
     award.append(small, awardName);
     text.append(heading, rule, lineup, ruleBottom, award);
     const next = document.createElement('button');
@@ -1214,6 +1303,7 @@ function boot() {
     };
     const start = () => {
       if (!curtainGo) return;
+      unlockMedia();
       curtainGo = null;
       curtain.onclick = finish;
       video.onended = finish;
@@ -1226,7 +1316,7 @@ function boot() {
       try { video.currentTime = 0; } catch { /* Perde karesi bekleniyor. */ }
       bindOpening(video);
       const playing = video.play();
-      bed.play().catch(() => {});
+      playClip(bed);
       if (playing && playing.catch) playing.catch(finish);
     };
     curtainGo = start;
@@ -1372,6 +1462,10 @@ function boot() {
     cur = index;
     sel = -1;
     closeCelebration();
+    if (session) {
+      names = reelLabels();
+      if (!names.length) names = [' '];
+    }
     reel.classList.remove('landed');
     $('label').textContent = '';
     $('msg').textContent = '';
@@ -1405,7 +1499,9 @@ function boot() {
     const no = document.createElement('div'); no.className = 'no';
     no.textContent = (reserve ? 'YEDEK TALİHLİ' : many ? number + '. KAZANAN' : 'KAZANAN') + (absent ? ' · GELMEDİ' : '');
     const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = winner.label;
-    const pz = document.createElement('div'); pz.className = 'pz'; pz.textContent = winner.prize;
+    const pz = document.createElement('div'); pz.className = 'pz';
+    const prizeCard = cardParts(winner.prize);
+    pz.textContent = prizeCard.detail ? prizeCard.name + ' · ' + prizeCard.detail : prizeCard.name;
     card.append(no, nm, pz);
     $('winners').appendChild(card);
   }
@@ -1430,22 +1526,28 @@ function boot() {
       text = firstUndrawn() >= 0 ? 'ÇEKİLİŞE BAŞLA' : 'TÜM KAZANANLAR';
     }
     if (button.textContent !== text) button.textContent = text;
+    if (!canOperate()) button.disabled = true;
     const introButton = $('prNext');
     if (introButton) {
       introButton.textContent = introFor === cur && !prizeDone(cur) && !spinning ? 'ÇEKİLİŞİ BAŞLAT' : text;
+      if (!canOperate()) introButton.disabled = true;
       introButton.disabled = button.disabled;
     }
-    const celebrateButton = $('celNext');
-    if (celebrateButton) celebrateButton.textContent = nextUndrawn() >= 0 ? 'SIRADAKİ ÇEKİLİŞ' : 'TÜM KAZANANLAR';
     const busy = revealing || waiting || spinning || landing || reserving;
+    const celebrateButton = $('celNext');
+    if (celebrateButton) {
+      celebrateButton.textContent = nextUndrawn() >= 0 ? 'SIRADAKİ ÇEKİLİŞ' : 'TÜM KAZANANLAR';
+      celebrateButton.disabled = !canOperate() || busy;
+    }
     const celebrateSpare = $('celYedek');
-    if (celebrateSpare) celebrateSpare.disabled = busy;
+    if (celebrateSpare) celebrateSpare.disabled = busy || !canOperate();
     // Sahnede: çekilişi bitmiş ödüle dönüldüyse yedek talihli yine çekilebilir.
     const spare = $('yedek');
     if (spare) { spare.hidden = busy || sel >= 0 || !canReserve(cur); spare.disabled = busy; }
   }
   function showSummary() {
     stopDrawMusic();
+    closeCelebration();
     $('sumgrid').replaceChildren();
     session.results.forEach((prize, index) => {
       const card = document.createElement('div');
@@ -1455,7 +1557,7 @@ function boot() {
       card.append(n, t);
       const winners = shown(index);
       if (!winners.length) { const wait = document.createElement('div'); wait.className = 'w'; wait.textContent = 'Henüz açıklanmadı'; card.appendChild(wait); }
-      winners.forEach(winner => { const row = document.createElement('div'); row.className = 'w' + (replaced(index, winner.label) ? ' gelmedi' : ''); row.textContent = winner.label; const small = document.createElement('small'); small.textContent = replaced(index, winner.label) ? 'Gelmedi' : winner.prize; row.appendChild(small); card.appendChild(row); });
+      winners.forEach(winner => { const row = document.createElement('div'); row.className = 'w' + (replaced(index, winner.label) ? ' gelmedi' : ''); row.textContent = winner.label; const small = document.createElement('small'); const prizeCard = cardParts(winner.prize); small.textContent = replaced(index, winner.label) ? 'Gelmedi' : (prizeCard.detail ? prizeCard.name + ' · ' + prizeCard.detail : prizeCard.name); row.appendChild(small); card.appendChild(row); });
       // Yedek talihli yalnız çekildiyse görünür.
       reservesOf(index).forEach(entry => { const row = document.createElement('div'); row.className = 'w' + (replaced(index, entry.yedek.label) ? ' gelmedi' : ''); row.textContent = entry.yedek.label; const small = document.createElement('small'); small.textContent = replaced(index, entry.yedek.label) ? 'Yedek talihli · gelmedi' : 'Yedek talihli · ' + entry.yerine + ' yerine'; row.appendChild(small); card.appendChild(row); });
       $('sumgrid').appendChild(card);
@@ -1467,7 +1569,7 @@ function boot() {
     $('wrap').hidden = false;
     $('sum').hidden = true;
     $('msg').textContent = '';
-    names = (session ? session.pool : pool()).map(labelOf);
+    names = session ? reelLabels() : pool().map(labelOf);
     if (!names.length) names = [' '];
     const total = session ? session.results.length : prizes.length;
     cur = Math.min(Math.max(cur, 0), Math.max(total - 1, 0));
@@ -1497,7 +1599,8 @@ function boot() {
     applyState(state);
     if (!session) throw Error('Çekiliş kaydı oluşmadı.');
     if (chosen >= 0 && chosen < session.results.length) cur = chosen;
-    names = session.pool.map(labelOf);
+    names = reelLabels();
+    if (!names.length) names = [' '];
     if (!opened.length) opened = session.results.map(() => 0);
     showPrize();
     setBusy(true);
@@ -1505,7 +1608,7 @@ function boot() {
     forgetBrowser();
   }
   async function beginSpin() {
-    if (spinning || waiting || revealing || landing) return;
+    if (!canOperate() || spinning || waiting || revealing || landing) return;
     waiting = true;
     closeIntro();
     introFor = -1;
@@ -1522,6 +1625,8 @@ function boot() {
         showCelebration(cur);
         return;
       }
+      names = reelLabels();
+      if (!names.length) names = [' '];
       spinning = true;
       stopReady = false;
       targetSpeed = DRAW_SPEED;
@@ -1545,7 +1650,7 @@ function boot() {
     }
   }
   async function finishSpin() {
-    if (!spinning || !stopReady || revealing || !session) return;
+    if (!canOperate() || !spinning || !stopReady || revealing || !session) return;
     stopReady = false;
     spinning = false;
     clearTimeout(stopTimer);
@@ -1600,6 +1705,59 @@ function boot() {
         tickBuffer = buffer;
       }
     } catch { /* Tarayıcı sesi kapattıysa makara sessiz döner. */ }
+  }
+  // Safari, jest dışında oluşturulan Audio öğesini sonra çalmaz. İlk tıklamada bütün klipler bir kez açılır.
+  function unlockMedia() {
+    armAudio();
+    prepareBeds();
+    prepareClaps();
+    ['patlama', 'tezahurat', 'havaifisek'].forEach(clipFor);
+    if (mediaReady) return;
+    mediaReady = true;
+    const clips = [openingAudio, drawAudio].concat(clapAudio || [], Object.keys(effectAudio).map(name => effectAudio[name]));
+    clips.forEach(clip => {
+      if (!clip) return;
+      const volume = clip.volume;
+      clip.dataset.unlocking = '1';
+      clip.muted = true;
+      const pending = clip.play();
+      const settle = () => {
+        if (clip.dataset.unlocking !== '1') return;
+        delete clip.dataset.unlocking;
+        try { clip.pause(); } catch { /* Klip durdurulamazsa sonraki çalma yine denenir. */ }
+        try { clip.currentTime = 0; } catch { /* Süre henüz yok. */ }
+        clip.muted = false;
+        clip.volume = volume;
+      };
+      if (pending && pending.then) pending.then(settle).catch(() => {
+        delete clip.dataset.unlocking;
+        clip.muted = false;
+        clip.volume = volume;
+        mediaReady = false;
+      });
+      else settle();
+    });
+  }
+  function inFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function enterFullscreen() {
+    const root = document.documentElement;
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!request) return;
+    try {
+      const pending = request.call(root);
+      if (pending && pending.catch) pending.catch(() => {});
+    } catch { /* Tam ekran reddedilirse sahne yine açılır. */ }
+  }
+  function leaveFullscreen() {
+    if (!inFullscreen()) return;
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (!exit) return;
+    try {
+      const pending = exit.call(document);
+      if (pending && pending.catch) pending.catch(() => {});
+    } catch { /* Tam ekrandan çıkılamazsa sahne durur. */ }
   }
   function playTick() {
     if (!audioCtx || !tickBuffer) return;
@@ -1687,7 +1845,8 @@ function boot() {
       showPrize();
       remember();
       await new Promise(resolve => setTimeout(resolve, 700));
-      names = session.pool.map(labelOf);
+      names = reelLabels();
+      if (!names.length) names = [' '];
       parkOn(entry.yedek.label);
       showCelebration(index, entry);
     } finally {
@@ -1697,8 +1856,8 @@ function boot() {
     }
   }
   function mainAction() {
-    armAudio();
-    if (reserving) return;
+    unlockMedia();
+    if (!canOperate() || reserving) return;
     if (curtainGo) { curtainGo(); return; }
     if (revealing || landing) return;
     if (spinning) { if (stopReady) finishSpin(); return; }
@@ -1729,12 +1888,12 @@ function boot() {
   $('source').href = 'kanit.html';
   $('source').addEventListener('click', event => { event.preventDefault(); window.open(publicBase() + '/' + SOURCE, '_blank', 'noopener'); });
   renderPrep();
-  $('addxl').onclick = () => $('file').click();
-  $('drop').onclick = () => $('file').click();
+  $('addxl').onclick = () => { if (!$('file').disabled) $('file').click(); };
+  $('drop').onclick = () => { if (!$('file').disabled) $('file').click(); };
   $('file').onchange = () => { importFiles([...$('file').files], false); $('file').value = ''; };
-  ['dragenter', 'dragover'].forEach(name => $('drop').addEventListener(name, event => { event.preventDefault(); $('drop').classList.add('over'); }));
+  ['dragenter', 'dragover'].forEach(name => $('drop').addEventListener(name, event => { event.preventDefault(); if (!$('file').disabled) $('drop').classList.add('over'); }));
   ['dragleave', 'drop'].forEach(name => $('drop').addEventListener(name, event => { event.preventDefault(); $('drop').classList.remove('over'); }));
-  $('drop').addEventListener('drop', event => importFiles([...event.dataTransfer.files], false));
+  $('drop').addEventListener('drop', event => { if ($('file').disabled) return; importFiles([...event.dataTransfer.files], false); });
   $('samplePeople').onclick = () => download('katilimci-ornek.xlsx', excel.xlsxBytes('Katılımcılar', [['İsim', 'Soyisim'], ['Ayşe', 'Yılmaz'], ['Mehmet', 'Kaya']]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   $('sampleExcluded').onclick = () => download('haric-liste-ornek.xlsx', excel.xlsxBytes('Hariç', [['İsim', 'Soyisim'], ['Zeynep', 'Demir']]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   $('exportPeople').onclick = () => download('katilimcilar.xlsx', excel.xlsxBytes('Katılımcılar', [['İsim', 'Soyisim'], ...people.map(person => [person.firstName, person.name.slice(person.firstName.length).trim()])]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -1761,12 +1920,9 @@ function boot() {
   $('resetPrizes').onclick = () => { if (locked()) return; prizes = cekilisler.varsayilanOduller(cekilis.id); renderPrep(); };
   $('clearResults').onclick = () => { $('startNote').textContent = 'Çekiliş kaydı sunucuda durur. Kişi listesi tarayıcıya yazılmaz.'; };
   $('tostage').onclick = () => {
+    unlockMedia();
     holdWake();
-    const root = document.documentElement;
-    if (!document.fullscreenElement) {
-      const request = root.requestFullscreen || root.webkitRequestFullscreen;
-      if (request) { try { const pending = request.call(root); if (pending && pending.catch) pending.catch(() => {}); } catch { /* Tam ekran reddedilirse sahne yine açılır. */ } }
-    }
+    if (!inFullscreen()) enterFullscreen();
     enterStage();
   };
   $('go').onclick = () => mainAction();
@@ -1788,7 +1944,7 @@ function boot() {
     $('wrap').hidden = true;
     $('prep').hidden = false;
     targetSpeed = 0;
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    leaveFullscreen();
     renderPrep();
     remember();
   };
@@ -1807,7 +1963,7 @@ function boot() {
   $('saveResultSum').onclick = saveResult;
   $('sumb').onclick = () => { if (session) showSummary(); };
   $('sumclose').onclick = () => { $('sum').hidden = true; };
-  $('fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  $('fs').onclick = () => inFullscreen() ? leaveFullscreen() : enterFullscreen();
   $('auditFile').onchange = () => {
     $('auditMsg').textContent = 'Kişi listesi tarayıcıda saklanmaz. Hesap açmadan doğrulama sayfasına gidin; aynı Excel’i ve sonuç dosyasını birlikte seçin.';
     $('auditFile').value = '';
@@ -1818,11 +1974,11 @@ function boot() {
     if ((event.key === 'Enter' || event.key === ' ') && curtainGo) { event.preventDefault(); curtainGo(); }
     else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); $('go').click(); }
     else if (event.key === 'f' || event.key === 'F') $('fs').click();
-    else if (event.key === 'Escape' && !document.fullscreenElement) $('setup').click();
+    else if (event.key === 'Escape' && !inFullscreen()) $('setup').click();
     else if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && $('sum').hidden && !revealing && !landing && !spinning && !waiting) { event.preventDefault(); goTo(cur + (event.key === 'ArrowRight' ? 1 : -1)); }
   });
   addEventListener('resize', () => { reelH = 0; fitBands(); });
-  addEventListener('pointerdown', armAudio);
+  addEventListener('pointerdown', unlockMedia);
   let last = performance.now();
   (function frame(now) {
     const dt = Math.min(.05, (now - last) / 1000);
@@ -1852,6 +2008,10 @@ function boot() {
     if (!picked) { $('loginMsg').textContent = 'Önce hangi çekilişin yapılacağını seçin.'; return; }
     try {
       applyState(await api('/api/giris', { method: 'POST', body: JSON.stringify({ cekilis: picked.value, username: $('user').value, password: $('pass').value }) }));
+      closeCelebration();
+      closeIntro();
+      $('wrap').hidden = true;
+      $('sum').hidden = true;
       $('login').hidden = true;
       $('prep').hidden = false;
       $('pass').value = '';
@@ -1977,4 +2137,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName, mediaKey, reservesFor, holdersFor, reservePoolFor, winnerRows, cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, mediaKey, reservesFor, holdersFor, reservePoolFor, reelNamesFor, winnerRows, cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };
