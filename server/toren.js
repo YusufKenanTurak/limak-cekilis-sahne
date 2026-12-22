@@ -5,6 +5,7 @@ const { sha256, sheetProtected, peopleFrom, listOf } = require('./kanit');
 const { appendEvent, proofSha256 } = require('./denetim');
 const kimlikMod = require('./kimlik');
 const publicDraw = require('../public-draw');
+const roster = require('../roster');
 
 const EDITORS = new Set(['yonetici', 'operator']);
 const APPROVERS = new Set(['yonetici', 'onaylayan']);
@@ -16,6 +17,24 @@ function fail(status, message) {
   const error = Error(message);
   error.status = status;
   return error;
+}
+
+function prizeSlots(prizes) {
+  return (prizes || []).reduce((sum, prize) => sum + (Number(prize.count) || 0), 0);
+}
+
+function drawable(ceremony) {
+  if (!ceremony || !ceremony.excel) return false;
+  const pool = roster.eligible(ceremony.people || [], ceremony.excluded || []);
+  if (!pool.length) return false;
+  if (!ceremony.prizes || !ceremony.prizes.length) return true;
+  return pool.length >= prizeSlots(ceremony.prizes);
+}
+
+function assertDrawable(ceremony) {
+  const pool = roster.eligible((ceremony && ceremony.people) || [], (ceremony && ceremony.excluded) || []);
+  if (!pool.length) throw fail(409, 'Çekilişte kimse kalmadı.');
+  if (pool.length < prizeSlots(ceremony.prizes)) throw fail(409, 'Katılımcı sayısı kazanan sayısından az.');
 }
 
 function cleanPrizes(input) {
@@ -190,7 +209,7 @@ async function view(user, state, identity) {
     approvedAt: ceremony ? ceremony.approvedAt || null : null,
     canUpload: EDITORS.has(user.role) && (!ceremony || ceremony.status === 'taslak'),
     canEditPrizes: EDITORS.has(user.role) && (!ceremony || ceremony.status === 'taslak'),
-    canSubmitLock: EDITORS.has(user.role) && !!ceremony && ceremony.status === 'taslak' && !!ceremony.excel,
+    canSubmitLock: EDITORS.has(user.role) && !!ceremony && ceremony.status === 'taslak' && drawable(ceremony),
     canApprove: APPROVERS.has(user.role) && !!ceremony && ceremony.status === 'onay_bekliyor' && ceremony.uploadedBy !== user.username && ceremony.lockedBy !== user.username,
     canDraw: DRAWERS.has(user.role) && !!ceremony && ceremony.status === 'kilitli' && ceremony.approvedBy !== user.username,
     canReopen: EDITORS.has(user.role) && !!ceremony && ceremony.status === 'onay_bekliyor',
@@ -271,6 +290,7 @@ function submitLock(state, user) {
   if (!ceremony || !ceremony.excel) throw fail(400, 'Önce kilitli Excel dosyasını yükleyin.');
   if (ceremony.status !== 'taslak') throw fail(409, 'Dosya bu durumda kilide gönderilemez.');
   if (!ceremony.prizes || !ceremony.prizes.length || !ceremony.listHash) throw fail(400, 'Önce ödülleri kaydedin.');
+  assertDrawable(ceremony);
   ceremony.status = 'onay_bekliyor';
   ceremony.uploadedBy = ceremony.uploadedBy || user.username;
   ceremony.lockedBy = user.username;
@@ -290,6 +310,7 @@ async function approve(state, user, latest) {
   const ceremony = state.ceremony;
   if (!ceremony || ceremony.status !== 'onay_bekliyor') throw fail(409, 'Onay bekleyen kilit yok.');
   if (ceremony.uploadedBy === user.username || ceremony.lockedBy === user.username) throw fail(403, 'Dosyayı hazırlayan kişi kendi kilidini onaylayamaz.');
+  assertDrawable(ceremony);
   const beacon = await latest();
   ceremony.announcedRound = beacon.round;
   ceremony.announcedRandomness = beacon.randomness;
@@ -336,6 +357,7 @@ async function draw(state, user, nextBeacon, identity, meta) {
   if (!ceremony || ceremony.status !== 'kilitli') throw fail(409, 'Çekiliş, başka bir kişinin kilit onayından sonra başlar.');
   if (ceremony.approvedBy === user.username) throw fail(403, 'Kilidi onaylayan kişi çekilişi başlatamaz.');
   if (!Number.isSafeInteger(ceremony.announcedRound)) throw fail(409, 'Duyurulan tur yok.');
+  assertDrawable(ceremony);
   if (known(state, ceremony.excel.sha256, ceremony.listHash)) ceremony.earlierCeremony = true;
   if (!Array.isArray(ceremony.denetim) || !ceremony.denetim.some(event => event.tur === 'onay')) {
     const approvedAt = ceremony.approvedAt || Date.now();
@@ -351,7 +373,12 @@ async function draw(state, user, nextBeacon, identity, meta) {
     ceremony.denetim = appendEvent(ceremony.denetim, 'onay', { ...body, announcedRound: ceremony.announcedRound, approvedBy: ceremony.approvedBy }, approvedAt);
   }
   const beacon = await nextBeacon(ceremony.announcedRound + 1);
-  const session = await createSession(ceremony.people, ceremony.excluded, ceremony.prizes, beacon);
+  let session;
+  try { session = await createSession(ceremony.people, ceremony.excluded, ceremony.prizes, beacon); }
+  catch (error) {
+    if (/kimse kalmadı|kazanan sayısından az/.test(error.message || '')) throw fail(409, error.message);
+    throw error;
+  }
   if (session.record.listHash !== ceremony.listHash || session.record.announcedRound !== ceremony.announcedRound || session.record.round !== ceremony.announcedRound + 1) {
     throw fail(409, 'Kayıt kilitlenen listeyle aynı değil.');
   }

@@ -637,6 +637,8 @@ function boot() {
       if (!session && $('prep').hidden) proof();
     }).catch(() => {});
     $('tostage').disabled = session ? false : !!problem || !(durum && durum.canDraw);
+    if ($('submitLock')) $('submitLock').disabled = !!problem;
+    if ($('approve')) $('approve').disabled = !session && !!problem;
     paintHash();
     setBusy(locked());
     if (durum && !durum.canUpload) { $('addxl').disabled = true; $('file').disabled = true; }
@@ -1860,12 +1862,14 @@ function boot() {
     } catch (error) { $('loginMsg').textContent = error.message; }
   };
   $('submitLock').onclick = async () => {
+    if ($('submitLock').disabled || $('submitLock').hidden) return;
     try {
       applyState(await api('/api/onaya-gonder', { method: 'POST', body: JSON.stringify({ prizes }) }));
       renderPrep();
     } catch (error) { $('startNote').textContent = error.message; }
   };
   $('approve').onclick = async () => {
+    if ($('approve').disabled || $('approve').hidden) return;
     $('startNote').textContent = 'Duyurulan tur okunuyor…';
     try {
       applyState(await api('/api/onayla', { method: 'POST', body: '{}' }));

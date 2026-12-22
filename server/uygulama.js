@@ -66,6 +66,25 @@ function fail(status, message) {
   return error;
 }
 
+// bytes=START-END, bytes=START- ve bytes=-SUFFIX. Tanınmayan Range yok sayılır, tam dosya 200 döner.
+function requestedRange(header, size) {
+  const raw = String(header || '').trim();
+  if (!raw) return null;
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(raw);
+  if (!match || (match[1] === '' && match[2] === '')) return null;
+  if (match[1] === '') {
+    const suffix = Number(match[2]);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0 || size <= 0) return { unsatisfiable: true };
+    return { start: Math.max(size - suffix, 0), end: size - 1 };
+  }
+  const start = Number(match[1]);
+  if (!Number.isSafeInteger(start) || start >= size) return { unsatisfiable: true };
+  if (match[2] === '') return { start, end: size - 1 };
+  const last = Number(match[2]);
+  if (!Number.isSafeInteger(last) || last < start) return null;
+  return { start, end: Math.min(last, size - 1) };
+}
+
 function readBody(req, limit) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -451,27 +470,37 @@ function createApp(options) {
       return;
     }
     const stat = fs.statSync(full);
-    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
-    if (range) {
-      const start = Number(range[1]);
-      const end = range[2] ? Math.min(Number(range[2]), stat.size - 1) : Math.min(start + 1024 * 1024 - 1, stat.size - 1);
-      if (start >= stat.size || end < start) throw fail(416, 'İstenen parça yok.');
-      res.writeHead(206, {
-        'Content-Type': type,
-        'Content-Range': 'bytes ' + start + '-' + end + '/' + stat.size,
+    const cache = type.includes('javascript') ? 'no-store' : 'public, max-age=3600';
+    const range = requestedRange(req.headers.range, stat.size);
+    if (range && range.unsatisfiable) {
+      res.writeHead(416, {
+        'Content-Range': 'bytes */' + stat.size,
         'Accept-Ranges': 'bytes',
-        'Content-Length': end - start + 1,
-        'Cache-Control': type.includes('javascript') ? 'no-store' : 'public, max-age=3600',
+        'Content-Length': 0,
+        'Cache-Control': cache,
         'X-Content-Type-Options': 'nosniff'
       });
-      fs.createReadStream(full, { start, end }).pipe(res);
+      res.end();
+      return;
+    }
+    if (range) {
+      res.writeHead(206, {
+        'Content-Type': type,
+        'Content-Range': 'bytes ' + range.start + '-' + range.end + '/' + stat.size,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': range.end - range.start + 1,
+        'Cache-Control': cache,
+        'X-Content-Type-Options': 'nosniff'
+      });
+      if (method === 'HEAD') { res.end(); return; }
+      fs.createReadStream(full, { start: range.start, end: range.end }).pipe(res);
       return;
     }
     res.writeHead(200, {
       'Content-Type': type,
       'Content-Length': stat.size,
       'Accept-Ranges': 'bytes',
-      'Cache-Control': type.includes('javascript') ? 'no-store' : 'public, max-age=3600',
+      'Cache-Control': cache,
       'X-Content-Type-Options': 'nosniff'
     });
     if (method === 'HEAD') { res.end(); return; }
