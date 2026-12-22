@@ -40,13 +40,13 @@ test('Ankara hediyeleri listedeki sırayla, her biri ayrı çekiliş: 14 çekili
     ['Limak Eurasia Luxury Hotel Çekilişi', 'Limak Eurasia Luxury Hotel · 2 Yetişkin 2 Gece'],
     ['Tam Altın Çekilişi 1', 'Tam Altın'],
     ['Tam Altın Çekilişi 2', 'Tam Altın'],
-    ['Iphone 17 Pro Çekilişi', 'Iphone 17 Pro'],
-    ['Iphone 17 Pro Max Çekilişi', 'Iphone 17 Pro Max'],
-    ['LG 75 inç Televizyon Çekilişi', 'LG 75 inç Televizyon'],
+    ["5'li Masaj Paketi Çekilişi", "5'li Masaj Paketi · (Limak Ambassadore Hotel)"],
     ['Boyner Hediye Çeki Çekilişi 1', '25.000 TL Boyner Hediye Çeki'],
     ['Boyner Hediye Çeki Çekilişi 2', '25.000 TL Boyner Hediye Çeki'],
     ['Boyner Hediye Çeki Çekilişi 3', '25.000 TL Boyner Hediye Çeki'],
-    ["5'li Masaj Paketi Çekilişi", "5'li Masaj Paketi · (Limak Ambassadore Hotel)"]
+    ['LG 75 inç Televizyon Çekilişi', 'LG 75 inç Televizyon'],
+    ['Iphone 17 Pro Çekilişi', 'Iphone 17 Pro'],
+    ['Iphone 17 Pro Max Çekilişi', 'Iphone 17 Pro Max']
   ]);
   for (const prize of prizes) assert.match(prize.title, /Çekilişi( \d)?$/);
   assert.equal(cekilisBul('ankara').sonEtiket, '');
@@ -430,7 +430,7 @@ test('giriş ekranı çekilişi sorar, seçilen çekiliş her ekranda yazar', ()
   assert.match(source, /if \(!picked\) \{ \$\('loginMsg'\)\.textContent = 'Önce hangi çekilişin yapılacağını seçin\.'; return; \}/);
   assert.match(source, /JSON\.stringify\(\{ cekilis: picked\.value, username:/);
   assert.match(source, /if \(chosen && chosen\.id !== cekilis\.id\) \{\s*cekilis = chosen;\s*prizes = cekilisler\.varsayilanOduller\(cekilis\.id\);/);
-  assert.match(source, /prizes = cekilisler\.varsayilanOduller\(cekilis\.id\); renderPrep\(\); \};/);
+  assert.match(source, /prizes = cekilisler\.varsayilanOduller\(cekilis\.id\); renderPrep\(\); remember\(\); \};/);
   assert.match(source, /download\('cekilis-sonuc-' \+ cekilis\.id \+ '\.json'/);
   assert.match(source, /download\('kazananlar-' \+ cekilis\.id \+ '\.xlsx'/);
   assert.match(source, /kickerText\(last, prize, cekilis\.sonEtiket\)/);

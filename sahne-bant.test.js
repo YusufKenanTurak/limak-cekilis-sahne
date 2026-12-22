@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const { mediaKey, cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, DEFAULT_PRIZES } = require('./raffle-browser');
+const { mediaKey, cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, DEFAULT_PRIZES, eskiAnkaraSirasi } = require('./raffle-browser');
 const { varsayilanOduller } = require('./cekilisler');
 
 test('hediye kartı gibi: bantta ad, altında beyaz satırda ayrıntı', () => {
@@ -73,14 +73,26 @@ test('iki çekilişin bütün hediyeleri kartlardaki yazıyla çıkar', () => {
     ['Limak Eurasia Luxury Hotel', '2 Yetişkin 2 Gece'],
     ['Tam Altın', ''],
     ['Tam Altın', ''],
-    ['Iphone 17 Pro', 'Cep Telefonu'],
-    ['Iphone 17 Pro Max', 'Cep Telefonu'],
+    ["5'li Masaj Paketi", '(Limak Ambassadore Hotel)'],
+    ['25.000 TL Boyner Hediye Çeki', ''],
+    ['25.000 TL Boyner Hediye Çeki', ''],
+    ['25.000 TL Boyner Hediye Çeki', ''],
     ['LG 75 inç Televizyon', ''],
-    ['25.000 TL Boyner Hediye Çeki', ''],
-    ['25.000 TL Boyner Hediye Çeki', ''],
-    ['25.000 TL Boyner Hediye Çeki', ''],
-    ["5'li Masaj Paketi", '(Limak Ambassadore Hotel)']
+    ['Iphone 17 Pro', 'Cep Telefonu'],
+    ['Iphone 17 Pro Max', 'Cep Telefonu']
   ]);
+  const onceki = [
+    ...varsayilanOduller('ankara').slice(0, 7),
+    { title: 'Iphone 17 Pro Çekilişi', prize: 'Iphone 17 Pro' },
+    { title: 'Iphone 17 Pro Max Çekilişi', prize: 'Iphone 17 Pro Max' },
+    { title: 'LG 75 inç Televizyon Çekilişi', prize: 'LG 75 inç Televizyon' },
+    { title: 'Boyner Hediye Çeki Çekilişi 1', prize: '25.000 TL Boyner Hediye Çeki' },
+    { title: 'Boyner Hediye Çeki Çekilişi 2', prize: '25.000 TL Boyner Hediye Çeki' },
+    { title: 'Boyner Hediye Çeki Çekilişi 3', prize: '25.000 TL Boyner Hediye Çeki' },
+    { title: "5'li Masaj Paketi Çekilişi", prize: "5'li Masaj Paketi · (Limak Ambassadore Hotel)" }
+  ];
+  assert.equal(eskiAnkaraSirasi(onceki), true);
+  assert.equal(eskiAnkaraSirasi(varsayilanOduller('ankara')), false);
 });
 
 test('bant yazısı tek satıra sığacak kadar küçülür, sığmazsa iki satıra iner', () => {

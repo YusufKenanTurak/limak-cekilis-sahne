@@ -38,13 +38,13 @@ const CEKILISLER = [
       ['Limak Eurasia Luxury Hotel Çekilişi', 'Limak Eurasia Luxury Hotel · 2 Yetişkin 2 Gece', 1],
       ['Tam Altın Çekilişi 1', 'Tam Altın', 1],
       ['Tam Altın Çekilişi 2', 'Tam Altın', 1],
-      ['Iphone 17 Pro Çekilişi', 'Iphone 17 Pro', 1],
-      ['Iphone 17 Pro Max Çekilişi', 'Iphone 17 Pro Max', 1],
-      ['LG 75 inç Televizyon Çekilişi', 'LG 75 inç Televizyon', 1],
+      ["5'li Masaj Paketi Çekilişi", "5'li Masaj Paketi · (Limak Ambassadore Hotel)", 1],
       ['Boyner Hediye Çeki Çekilişi 1', '25.000 TL Boyner Hediye Çeki', 1],
       ['Boyner Hediye Çeki Çekilişi 2', '25.000 TL Boyner Hediye Çeki', 1],
       ['Boyner Hediye Çeki Çekilişi 3', '25.000 TL Boyner Hediye Çeki', 1],
-      ["5'li Masaj Paketi Çekilişi", "5'li Masaj Paketi · (Limak Ambassadore Hotel)", 1]
+      ['LG 75 inç Televizyon Çekilişi', 'LG 75 inç Televizyon', 1],
+      ['Iphone 17 Pro Çekilişi', 'Iphone 17 Pro', 1],
+      ['Iphone 17 Pro Max Çekilişi', 'Iphone 17 Pro Max', 1]
     ]
   }
 ];

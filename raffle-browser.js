@@ -166,6 +166,26 @@ const DRAW_SPEED = makara.DRAW_SPEED;
 const reelTiming = makara.reelTiming;
 // Varsayılan ödüller çekilişe göre cekilisler.js içindedir. Bu ad İstanbul listesidir.
 const DEFAULT_PRIZES = cekilisler.varsayilanOduller('istanbul');
+// Daha önce kaydedilmiş Ankara taslakları bu sıradaydı. Aynı listeyse yeni sıraya alınır.
+const ESKI_ANKARA = [
+  ['Limak Limra Hotel & Resort Çekilişi', 'Limak Limra Hotel & Resort · 2 Yetişkin 3 Gece'],
+  ['Limak Atlantis Deluxe Hotel Çekilişi', 'Limak Atlantis Deluxe Hotel & Resort · 2 Yetişkin 3 Gece'],
+  ['Limak Lara Deluxe Hotel Çekilişi', 'Limak Lara Deluxe Hotel & Resort · 2 Yetişkin 3 Gece'],
+  ['Limak Arcadia Sport Resort Çekilişi', 'Limak Arcadia Sport Resort · 2 Yetişkin 3 Gece'],
+  ['Limak Eurasia Luxury Hotel Çekilişi', 'Limak Eurasia Luxury Hotel · 2 Yetişkin 2 Gece'],
+  ['Tam Altın Çekilişi 1', 'Tam Altın'],
+  ['Tam Altın Çekilişi 2', 'Tam Altın'],
+  ['Iphone 17 Pro Çekilişi', 'Iphone 17 Pro'],
+  ['Iphone 17 Pro Max Çekilişi', 'Iphone 17 Pro Max'],
+  ['LG 75 inç Televizyon Çekilişi', 'LG 75 inç Televizyon'],
+  ['Boyner Hediye Çeki Çekilişi 1', '25.000 TL Boyner Hediye Çeki'],
+  ['Boyner Hediye Çeki Çekilişi 2', '25.000 TL Boyner Hediye Çeki'],
+  ['Boyner Hediye Çeki Çekilişi 3', '25.000 TL Boyner Hediye Çeki'],
+  ["5'li Masaj Paketi Çekilişi", "5'li Masaj Paketi · (Limak Ambassadore Hotel)"]
+];
+function eskiAnkaraSirasi(list) {
+  return Array.isArray(list) && list.length === ESKI_ANKARA.length && list.every((prize, index) => prize.title === ESKI_ANKARA[index][0] && prize.prize === ESKI_ANKARA[index][1]);
+}
 const CLAP_COUNT = 4;
 function nextClap(roll) {
   const value = Number(roll);
@@ -443,6 +463,11 @@ function boot() {
     if (Array.isArray(state.people)) people = state.people.map((person, index) => ({ id: person.id || index + 1, ...person }));
     if (Array.isArray(state.excluded)) excluded = state.excluded;
     if (Array.isArray(state.prizes) && state.prizes.length) prizes = state.prizes;
+    // Kayıtlı taslak hâlâ eski Ankara sırasındaysa ilk açılış yeni varsayılanı gösterir ve kaydeder.
+    if (state.canEditPrizes && eskiAnkaraSirasi(prizes)) {
+      prizes = cekilisler.varsayilanOduller(cekilis.id);
+      remember();
+    }
     nextId = people.reduce((max, person) => Math.max(max, person.id || 0), 0) + 1;
     if (state.session) {
       session = state.session;
@@ -1760,7 +1785,7 @@ function boot() {
     renderPrep();
   };
   $('addPrize').onclick = () => { prizes.push({ title: 'Yeni çekiliş', prize: 'Yeni ödül', count: 1, slots: null }); renderPrep(); };
-  $('resetPrizes').onclick = () => { if (locked()) return; prizes = cekilisler.varsayilanOduller(cekilis.id); renderPrep(); };
+  $('resetPrizes').onclick = () => { if (locked()) return; prizes = cekilisler.varsayilanOduller(cekilis.id); renderPrep(); remember(); };
   $('clearResults').onclick = () => { $('startNote').textContent = 'Çekiliş kaydı sunucuda durur. Kişi listesi tarayıcıya yazılmaz.'; };
   $('tostage').onclick = () => {
     holdWake();
@@ -1981,4 +2006,4 @@ function boot() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('prep')) boot();
-module.exports = { latestRoundNumber, verifiedBeacon, stageName, mediaKey, reservesFor, holdersFor, reservePoolFor, winnerRows, cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES };
+module.exports = { latestRoundNumber, verifiedBeacon, stageName, mediaKey, reservesFor, holdersFor, reservePoolFor, winnerRows, cardParts, giftCard, stageCard, prizeCount, kickerText, bandFontSize, ornamentLayout, STAGE_CLEAR, BAND_BOTTOM, isGold, tickCount, tickSamples, goldPieces, nextClap, openingSeek, musicLevel, duckedLevel, bedDuringRush, fadeShare, DUCK_MS, RISE_MS, CLAP_LEVEL, CLAP_BED_LEVEL, DEFAULT_PRIZES, eskiAnkaraSirasi };
