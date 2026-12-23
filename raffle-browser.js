@@ -238,10 +238,35 @@ function fadeShare(done) {
 }
 const PREVIOUS_PRIZES = ['iPhone Duo Çekilişi', 'iPad Air Çekilişi', 'AirPods Pro Çekilişi', 'Kahve Makinesi Çekilişi', 'MacBook Air Çekilişi', 'Oyuncu Kulaklığı Çekilişi', 'Masaj Keyfi Çekilişi', 'Limak Ambassadore Otel Tatili Çekilişi', 'PlayStation 5 Çekilişi', 'Alışveriş Çeki Çekilişi'];
 
+const DRAND_RELAYS = [
+  'https://api.drand.sh',
+  'https://drand.cloudflare.com',
+  'https://api2.drand.sh',
+  'https://api3.drand.sh'
+];
+
+async function drandJson(path) {
+  const errors = [];
+  try {
+    return await Promise.any(DRAND_RELAYS.map(async relay => {
+      try {
+        const init = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(4000) } : {};
+        const response = await fetch(relay + '/' + draw.CHAIN + path, init);
+        if (!response.ok) throw Error('Rastgelelik kaynağına ulaşılamadı.');
+        return await response.json();
+      } catch (caught) {
+        errors.push(caught);
+        throw caught;
+      }
+    }));
+  } catch {
+    const known = errors.find(error => error && /Rastgelelik|tur/i.test(error.message || ''));
+    throw known || Error('Rastgelelik kaynağına ulaşılamadı.');
+  }
+}
+
 async function verifiedBeacon(round) {
-  const response = await fetch('https://api.drand.sh/' + draw.CHAIN + '/public/' + round);
-  if (!response.ok) throw Error('Rastgelelik kaynağına ulaşılamadı.');
-  const body = await response.json();
+  const body = await drandJson('/public/' + round);
   const beacon = await fetchBeacon({
     options: { disableBeaconVerification: false },
     get: async () => body,
@@ -252,9 +277,7 @@ async function verifiedBeacon(round) {
 }
 
 async function latestRoundNumber() {
-  const response = await fetch('https://api.drand.sh/' + draw.CHAIN + '/public/latest');
-  if (!response.ok) throw Error('Rastgelelik kaynağına ulaşılamadı.');
-  const body = await response.json();
+  const body = await drandJson('/public/latest');
   if (!Number.isSafeInteger(body.round) || body.round < 1) throw Error('Tur numarası doğrulanamadı.');
   return body.round;
 }

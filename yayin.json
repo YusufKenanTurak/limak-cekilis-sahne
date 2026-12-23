@@ -32,7 +32,7 @@
     },
     {
       "name": "server/drand.js",
-      "sha256": "70fa87b0737ffc79ec337d16067a5364d787d3bcc4b5e0d5bb060c0b8f53e70c"
+      "sha256": "b56b21e8d221af13a77e53d0b657a88634afbe445939a7ec085dc70c4e541e47"
     },
     {
       "name": "server/kanit.js",

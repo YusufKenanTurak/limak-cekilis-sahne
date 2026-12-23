@@ -160,7 +160,7 @@ location /cekilis-sahne/ {
 
 ## 9. Dışarı çıkan ağ
 
-Çekiliş anında sunucu `https://api.drand.sh` adresine 443 portundan çıkar. İsim gönderilmez. Güvenlik duvarı bu adresi keserse düğme rastgelelik kaynağına ulaşılamadığını söyler. Tören bilgisayarının tarayıcısı drand’a çıkmak zorunda değildir; turu sunucu okur.
+Çekiliş ve doğrulama anında sunucu `https://api.drand.sh`, `https://drand.cloudflare.com`, `https://api2.drand.sh` ve `https://api3.drand.sh` adreslerine 443 portundan çıkar. Bunlar aynı quicknet zincirinin resmi röleleridir. Biri yasak, hatalı veya zaman aşımına uğrarsa imzası doğrulanan diğer röle yanıtı kullanılır. Onayda yazılmış tur numarası değişmez. İsim gönderilmez. Dört röle de kapalıysa düğme rastgelelik kaynağına ulaşılamadığını söyler. Tören bilgisayarının tarayıcısı drand’a çıkmak zorunda değildir; turu sunucu okur. Güvenlik duvarı bu dört adresten en az birini açık bırakmalıdır.
 
 ## 10. Kontrol
 

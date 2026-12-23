@@ -102,7 +102,7 @@ npm ci</code></pre>
     <p class="result"><code>Sonuç: Bu Excel ile bu sonuç dosyası aynı çekilişi gösteriyor.</code></p>
     <p>Komut başarılı durumda <code>0</code> çıkış koduyla tamamlanır. Bir doğrulama adımı başarısız olursa işlem durur ve komut <code>1</code> çıkış koduyla tamamlanır.</p>
     <p>Bu komut tören sunucusuna başvurmaz. Excel dosyasını yerel diskinizden okur, SHA-256 özetini hesaplar, isim listesini çıkarır, drand tarafından yayımlanan tur bilgilerini internetten alır, imzayı programda sabitlenmiş açık anahtarla doğrular ve kazananları yeniden hesaplar.</p>
-    <p>İnternet bağlantısı yalnızca <code>api.drand.sh</code> üzerinden, imzası doğrulanacak tur bilgisini almak için kullanılır. Kişi isimleri bu adrese gönderilmez.</p>
+    <p>İnternet bağlantısı, imzası doğrulanacak tur bilgisini almak için kullanılır. Aynı tur <code>api.drand.sh</code>, <code>drand.cloudflare.com</code>, <code>api2.drand.sh</code> ve <code>api3.drand.sh</code> üzerinden okunabilir. Biri yasak veya erişilemezse imzası doğrulanan diğer yanıt kullanılır. İmza programda sabitlenmiş açık anahtarla doğrulanır. Kişi isimleri bu adreslere gönderilmez.</p>
 
     <h2>Doğrulama çıktısındaki satırlar</h2>
     <ul>
