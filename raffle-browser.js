@@ -471,7 +471,6 @@ function boot() {
     if (durum.approvedBy && Number.isSafeInteger(durum.announcedRound)) lines.push('Kilit ' + durum.approvedBy + ' tarafından tur ' + durum.announcedRound + ' iken sabitlendi.');
     lines.push(durum.sheetProtected ? 'Excel yazma koruması var.' : 'Excel yazma koruması görünmüyor. Kilit, bu baytların SHA-256 değeridir.');
     if (durum.duplicateCount) lines.push(durum.duplicateCount + ' mükerrer isme şirket eki yazıldı. Dosya hash’i tüm baytları kapsar.');
-    if (durum.earlierCeremony) lines.push('Bu dosya daha önce bir törende kullanıldı. Çekiliş yine yapılır. Sonuç dosyasında da yazar.');
     box.textContent = lines.join('\n');
   }
   function applyState(state) {
@@ -1952,7 +1951,7 @@ function boot() {
   $('purge').onclick = () => {
     const ad = cekilis.ad.toLocaleUpperCase('tr-TR');
     $('purgeTitle').textContent = ad + ' çekilişinin kaydını sil';
-    $('purgeText').textContent = ad + ' çekilişinin Excel’i, kilidi ve sonucu sunucudan silinir; çekiliş baştan başlar. Diğer çekiliş etkilenmez. Aynı Excel yeniden yüklenirse daha önce kullanıldığı sonuç dosyasına yazılır.';
+    $('purgeText').textContent = ad + ' çekilişinin Excel’i, kilidi ve sonucu sunucudan silinir; çekiliş baştan başlar. Diğer çekiliş etkilenmez.';
     $('purgePass').value = '';
     $('purgeMsg').textContent = '';
     $('purgeBox').hidden = false;

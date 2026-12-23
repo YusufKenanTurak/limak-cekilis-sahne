@@ -123,11 +123,17 @@ test('kaydı sil yalnız açık çekilişi sıfırlar, parola ve yönetici ister
     const istanbul = await as('yonetici', 'istanbul');
     assert.equal((await istanbul('GET', '/api/oturum')).data.status, 'cekilis');
 
-    // Silinen çekiliş baştan yapılabilir; aynı Excel'in daha önce kullanıldığı not edilir.
+    // Silinen çekiliş baştan yapılabilir; önceki kullanım ne ekrana ne sonuç dosyasına yazılır.
     await drawn('ankara');
     const again = await admin('GET', '/api/oturum');
     assert.equal(again.data.status, 'cekilis');
-    assert.equal(again.data.earlierCeremony, true);
+    assert.equal(Object.hasOwn(again.data, 'earlierCeremony'), false);
+    const proof = await admin('GET', '/api/sonuc');
+    assert.equal(proof.status, 200);
+    assert.equal(Object.hasOwn(proof.data, 'earlierCeremony'), false);
+    assert.equal(JSON.stringify(proof.data).includes('daha önce bir törende'), false);
+    assert.equal(fs.readFileSync('raffle-browser.js', 'utf8').includes('daha önce bir törende'), false);
+    assert.equal(fs.readFileSync('raffle-browser.js', 'utf8').includes('daha önce kullanıldığı sonuç dosyasına yazılır'), false);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

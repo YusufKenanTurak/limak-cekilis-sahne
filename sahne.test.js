@@ -250,7 +250,8 @@ test('kilitli excel, ayrı onay ve hesapsız doğrulama', async () => {
     assert.equal((await call('GET', '/api/sonuc')).status, 410);
     const again = await call('POST', '/api/excel', { raw: first.body, type: first.type });
     assert.equal(again.status, 200, JSON.stringify(again.data));
-    assert.equal(again.data.earlierCeremony, true);
+    assert.equal(Object.hasOwn(again.data, 'earlierCeremony'), false);
+    assert.equal(JSON.stringify(again.data).includes('daha önce bir törende'), false);
   } finally {
     await new Promise(resolve => server.close(resolve));
     fs.rmSync(home, { recursive: true, force: true });
