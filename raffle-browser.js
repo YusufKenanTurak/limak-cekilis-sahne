@@ -1649,7 +1649,7 @@ function boot() {
     const prize = session.results[index];
     $('yedekTitle').textContent = 'Yedek talihli · ' + giftCard(prize).name;
     $('yedekText').textContent = (list.length > 1 ? 'Gelmeyen kazananı seçin. ' : list[0].label + ' gelmediyse ') +
-      'yerine yedek talihli çekilir. Yedek, henüz ödül almamış ' + reservePool().length + ' kişi arasından yeni drand turuyla seçilir ve olay kaydına yazılır. Asıl sonuç dosyası değişmez.';
+      'yerine yedek talihli çekilir. Yedek, henüz ödül almamış kişiler arasından yeni drand turuyla seçilir ve olay kaydına yazılır. Asıl sonuç dosyası değişmez.';
     const pickBox = $('yedekPick');
     pickBox.replaceChildren();
     list.forEach((holder, slot) => {
@@ -1702,7 +1702,7 @@ function boot() {
       const before = session.yedekler.indexOf(entry);
       names = reservePool(before).map(labelOf);
       if (!names.length) names = [entry.yedek.label];
-      $('sub').textContent = 'Yedek talihli, ödül almamış ' + entry.havuz + ' kişi arasından çekiliyor.';
+      $('sub').textContent = 'Yedek talihli, ödül almamış kişiler arasından çekiliyor.';
       reelH = 0;
       reel.classList.remove('landed');
       $('label').textContent = 'Yedek talihli belirleniyor';

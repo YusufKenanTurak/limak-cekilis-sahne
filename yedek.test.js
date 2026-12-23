@@ -191,6 +191,10 @@ test('ekranda yedek talihli düğmeleri, onay penceresi ve kayıtlı Excel', () 
   assert.match(source, /function reservesOf\(index\) \{ return reservesFor\(session, index, pendingReserve\); \}/);
   assert.match(source, /\$\('label'\)\.textContent = 'Yedek talihli';\s*pendingReserve = null;/);
   assert.match(source, /button\.hidden = reserving;/);
+  // Yedek penceresinde ve sahne alt yazısında kişi sayısı yazmaz; havuz büyüklüğü olay kaydında (havuz) durur.
+  assert.match(source, /Yedek, henüz ödül almamış kişiler arasından yeni drand turuyla seçilir/);
+  assert.match(source, /'Yedek talihli, ödül almamış kişiler arasından çekiliyor\.'/);
+  assert.equal(/reservePool\(\)\.length \+ ' kişi|entry\.havuz \+ ' kişi/.test(source), false);
 });
 
 test('ekran ve sunucu yedek havuzunu ve ödül sahiplerini aynı hesaplar', async () => {

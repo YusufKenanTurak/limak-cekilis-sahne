@@ -31,7 +31,7 @@ test('eski paket yakalanır; derlemeden sonra damga tutar; satır sonu farkı ö
     assert.ok(text.startsWith('(() => {})();'));
     // Windows'ta satır sonu CRLF olsa da özet aynı.
     const entry = path.join(root, 'raffle-browser.js');
-    fs.writeFileSync(entry, fs.readFileSync(entry, 'utf8').replace(/\n/g, '\r\n'));
+    fs.writeFileSync(entry, fs.readFileSync(entry, 'utf8').replace(/\r?\n/g, '\r\n'));
     assert.equal(bundleState(root).current, true);
     // Kaynak değişip derlenmezse yakalanır: bugünkü giriş hatasının sebebi buydu.
     fs.appendFileSync(path.join(root, 'cekilisler.js'), '\n// değişti\n');
